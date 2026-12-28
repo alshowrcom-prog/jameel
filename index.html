@@ -1479,6 +1479,351 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
 </script>
     <script>
+// ============================================================
+// تحسينات بصرية لبوابة جميل الشورى — تُحمَّل بعد features.js
+// 1) خلفية متدرجة ديناميكية + Glassmorphism
+// 2) توهج يتبع مؤشر الماوس (Spotlight)
+// 3) قسم «الأكثر استخداماً» بتصميم Bento Grid
+// 4) حركات دخول متدرجة (Staggered Entrance)
+// 5) تفاعلات دقيقة: Active Scale + Sliding Pill + Live Dot
+// 6) هرمية خطوط ومسافات (Cairo)
+// 7) زر عرض شبكي / قائمة
+// ============================================================
+(function () {
+  'use strict';
+
+  var STATS_KEY = 'jameel_alshoura_stats_v1';
+  var VIEW_KEY = 'jameel_view_mode';
+  var CAT_LABELS = { ai: 'الذكاء الاصطناعي', social: 'التواصل الاجتماعي', video: 'الفيديو والترفيه', messaging: 'المراسلة والعمل' };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function getStatsSafe() {
+    try { return JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function allPlatforms() {
+    try { return (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : []; }
+    catch (e) { return []; }
+  }
+  function faviconUrl(url) {
+    try { return 'https://www.google.com/s2/favicons?domain=' + new URL(url).hostname + '&sz=64'; }
+    catch (e) { return ''; }
+  }
+
+  // ---------- الأنماط ----------
+  function injectStyles() {
+    if (document.getElementById('enhancementsStyles')) return;
+    var st = document.createElement('style');
+    st.id = 'enhancementsStyles';
+    st.textContent = [
+      /* 1) هالات ضوئية محيطية متحركة */
+      ".ambient-glow{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(10px);opacity:.9}",
+      ".glow-a{width:520px;height:520px;top:-160px;inset-inline-start:-120px;background:radial-gradient(circle,rgba(56,189,248,.28),transparent 65%);animation:glowDrift 16s ease-in-out infinite alternate}",
+      ".glow-b{width:560px;height:560px;bottom:-200px;inset-inline-end:-140px;background:radial-gradient(circle,rgba(168,85,247,.24),transparent 65%);animation:glowDrift 20s ease-in-out infinite alternate-reverse}",
+      "html:not(.dark) .glow-a{background:radial-gradient(circle,rgba(56,189,248,.35),transparent 65%)}",
+      "html:not(.dark) .glow-b{background:radial-gradient(circle,rgba(168,85,247,.30),transparent 65%)}",
+      "@keyframes glowDrift{from{transform:translate(0,0) scale(1)}to{transform:translate(50px,36px) scale(1.12)}}",
+      "header,main,footer{position:relative;z-index:1}",
+      /* زجاجية البطاقات */
+      "html.dark .platform-card,html.dark .bento-card{background:rgba(30,41,59,.55)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}",
+      "html:not(.dark) .platform-card,html:not(.dark) .bento-card{background:rgba(255,255,255,.68)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}",
+      ".platform-card,.bento-card{overflow:hidden}",
+      /* 2) توهج يتبع المؤشر */
+      ".platform-card,.bento-card{--mouse-x:50%;--mouse-y:50%}",
+      ".platform-card::after,.bento-card::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(320px circle at var(--mouse-x) var(--mouse-y),rgba(56,189,248,.16),transparent 65%);opacity:0;transition:opacity .25s ease;pointer-events:none;z-index:1}",
+      ".platform-card:hover::after,.bento-card:hover::after{opacity:1}",
+      /* 4) دخول متدرج */
+      "@keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}",
+      ".card-enter{animation:cardIn .45s ease both}",
+      /* 5) ضغط لمسي */
+      "body .platform-card:active,body .bento-card:active{transform:translateY(-2px) scale(.97)!important}",
+      "body .filter-btn:active,body .action-btn:active,body .view-btn:active{transform:scale(.97)}",
+      /* شريط التبويب المنزلق */
+      "#filterTabs{position:relative}",
+      "#filterTabs .filter-btn{position:relative;z-index:1}",
+      "#filterPill{position:absolute;top:0;left:0;height:36px;border-radius:16px;background:linear-gradient(120deg,#0ea5e9,#6366f1);box-shadow:0 6px 16px rgba(14,165,233,.35);transition:left .35s cubic-bezier(.4,0,.2,1),width .35s cubic-bezier(.4,0,.2,1),top .35s;z-index:0;pointer-events:none}",
+      "#filterTabs .filter-btn.active-tab{background:transparent!important;color:#fff!important;box-shadow:none!important}",
+      /* مؤشر حي نابض */
+      ".live-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;flex:none;animation:livePulse 2s ease-in-out infinite}",
+      "@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}",
+      /* 6) هرمية الخطوط والمسافات */
+      "main>section{margin-bottom:36px}",
+      "h2{font-weight:800}",
+      /* 7) أزرار العرض */
+      ".view-btn{width:38px;height:38px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.85);border:1px solid #e2e8f0;color:#475569;cursor:pointer;transition:all .2s;flex:none}",
+      ".dark .view-btn{background:rgba(30,41,59,.85);border-color:#334155;color:#cbd5e1}",
+      ".view-btn:hover{transform:scale(1.06)}",
+      ".view-btn.active{background:#0284c7!important;color:#fff!important;border-color:transparent!important}",
+      ".view-btn svg{width:18px;height:18px}",
+      /* وضع القائمة */
+      ".list-mode #aiGrid,.list-mode #socialGrid,.list-mode #videoGrid,.list-mode #messagingGrid{display:flex!important;flex-direction:column;gap:10px}",
+      ".list-mode .platform-card{flex-direction:row!important;align-items:center;padding:13px 18px!important;gap:14px}",
+      ".list-mode .platform-card p{display:none}",
+      ".list-mode .platform-card>div:last-child{display:none}",
+      ".list-mode .platform-card .w-14{width:44px!important;height:44px!important}",
+      ".list-mode .platform-card h3{font-size:17px}",
+      /* 3) Bento Grid */
+      ".bento-grid{display:grid;grid-template-columns:1fr;gap:16px}",
+      "@media(min-width:640px){.bento-grid{grid-template-columns:repeat(2,1fr)}.bento-first{grid-column:span 2}}",
+      "@media(min-width:1024px){.bento-grid{grid-template-columns:repeat(3,1fr)}}",
+      ".bento-card{position:relative;display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:24px;border:1px solid rgba(148,163,184,.35);text-decoration:none;box-shadow:0 4px 18px rgba(2,6,23,.08);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s,border-color .28s}",
+      ".bento-card:hover{transform:translateY(-5px);box-shadow:0 18px 36px -12px rgba(56,189,248,.45)}",
+      ".bento-first{padding:28px}",
+      ".bento-first h3{font-size:26px}",
+      ".bento-bar{height:6px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden;margin-top:auto}",
+      ".bento-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#a78bfa);transition:width .6s ease}",
+      ".bento-meta{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#64748b}",
+      ".dark .bento-meta{color:#94a3b8}",
+      ".bento-icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}",
+      ".bento-icon img{width:34px;height:34px;border-radius:8px}"
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  // ---------- 1) هالات الخلفية ----------
+  function injectGlows() {
+    if (document.querySelector('.ambient-glow')) return;
+    ['glow-a', 'glow-b'].forEach(function (cls) {
+      var d = document.createElement('div');
+      d.className = 'ambient-glow ' + cls;
+      d.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(d);
+    });
+  }
+
+  // ---------- 5) نقطة الحالة الحية ----------
+  function injectLiveDots() {
+    var clock = document.getElementById('liveClock');
+    if (clock && !clock.querySelector('.live-dot')) {
+      var dot = document.createElement('span');
+      dot.className = 'live-dot';
+      clock.insertBefore(dot, clock.firstChild);
+      clock.insertBefore(document.createTextNode(' '), dot.nextSibling);
+    }
+    var spans = document.querySelectorAll('header span');
+    spans.forEach(function (s) {
+      if (s.textContent.indexOf('نسخة 2026') !== -1 && !s.querySelector('.live-dot')) {
+        var d2 = document.createElement('span');
+        d2.className = 'live-dot';
+        s.insertBefore(d2, s.firstChild);
+        s.insertBefore(document.createTextNode(' '), d2.nextSibling);
+      }
+    });
+  }
+
+  // ---------- 2) Spotlight ----------
+  function setupSpotlight() {
+    var raf = 0, lastEvt = null;
+    document.addEventListener('pointermove', function (e) {
+      lastEvt = e;
+      if (raf) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0;
+        if (!lastEvt) return;
+        var t = lastEvt.target;
+        var card = t && t.closest ? t.closest('.platform-card,.bento-card') : null;
+        if (!card) return;
+        var r = card.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        card.style.setProperty('--mouse-x', (((lastEvt.clientX - r.left) / r.width) * 100).toFixed(1) + '%');
+        card.style.setProperty('--mouse-y', (((lastEvt.clientY - r.top) / r.height) * 100).toFixed(1) + '%');
+      });
+    }, { passive: true });
+  }
+
+  // ---------- 4) دخول متدرج ----------
+  function staggerCards() {
+    var cards = document.querySelectorAll('main .platform-card');
+    cards.forEach(function (c, i) {
+      c.classList.remove('card-enter');
+      void c.offsetWidth; // إعادة تشغيل الحركة
+      c.style.animationDelay = (i * 0.04) + 's';
+      c.classList.add('card-enter');
+    });
+  }
+
+  // ---------- 5) الشريط المنزلق ----------
+  function movePill() {
+    var tabs = document.getElementById('filterTabs');
+    if (!tabs) return;
+    var pill = document.getElementById('filterPill');
+    if (!pill) {
+      pill = document.createElement('span');
+      pill.id = 'filterPill';
+      tabs.insertBefore(pill, tabs.firstChild);
+    }
+    var active = tabs.querySelector('.filter-btn.active-tab') || tabs.querySelector('.filter-btn');
+    if (!active) return;
+    pill.style.left = active.offsetLeft + 'px';
+    pill.style.top = active.offsetTop + 'px';
+    pill.style.width = active.offsetWidth + 'px';
+    pill.style.height = active.offsetHeight + 'px';
+  }
+  function setupPill() {
+    var tabs = document.getElementById('filterTabs');
+    if (!tabs) return;
+    tabs.addEventListener('click', function () { setTimeout(movePill, 30); setTimeout(staggerCards, 70); });
+    window.addEventListener('resize', movePill);
+    setTimeout(movePill, 120);
+    setTimeout(movePill, 600);
+  }
+
+  // ---------- 7) مبدّل العرض شبكي/قائمة ----------
+  function applyViewMode(mode) {
+    document.body.classList.toggle('list-mode', mode === 'list');
+    var g = document.getElementById('viewGridBtn'), l = document.getElementById('viewListBtn');
+    if (g) g.classList.toggle('active', mode !== 'list');
+    if (l) l.classList.toggle('active', mode === 'list');
+  }
+  function setupViewSwitcher() {
+    var input = document.getElementById('searchInput');
+    if (!input || document.getElementById('viewGridBtn')) return;
+    var wrap = input.closest('.relative');
+    var bar = wrap && wrap.parentElement;
+    if (!bar) return;
+    var group = document.createElement('div');
+    group.className = 'flex items-center gap-2 flex-none';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'طريقة العرض');
+    group.innerHTML =
+      '<button type="button" id="viewGridBtn" class="view-btn" title="عرض شبكي" aria-label="عرض شبكي">' +
+        '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>' +
+      '<button type="button" id="viewListBtn" class="view-btn" title="عرض قائمة" aria-label="عرض قائمة">' +
+        '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>';
+    bar.insertBefore(group, wrap.nextSibling);
+    document.getElementById('viewGridBtn').addEventListener('click', function () {
+      try { localStorage.setItem(VIEW_KEY, 'grid'); } catch (e) {}
+      applyViewMode('grid'); showToastSafe('عرض شبكي');
+    });
+    document.getElementById('viewListBtn').addEventListener('click', function () {
+      try { localStorage.setItem(VIEW_KEY, 'list'); } catch (e) {}
+      applyViewMode('list'); showToastSafe('عرض قائمة مضغوط');
+    });
+  }
+  function showToastSafe(msg) { if (typeof window.showToast === 'function') window.showToast(msg); }
+
+  // ---------- 3) قسم الأكثر استخداماً (Bento) ----------
+  var topSig = '';
+  function ensureTopSection() {
+    if (document.getElementById('topSection')) return;
+    var ai = document.getElementById('aiSection');
+    var main = document.querySelector('main');
+    if (!main) return;
+    var sec = document.createElement('section');
+    sec.id = 'topSection';
+    sec.className = 'hidden';
+    sec.style.animationDelay = '0.05s';
+    sec.innerHTML =
+      '<div class="flex items-center justify-between mb-5">' +
+        '<div class="flex items-center gap-3">' +
+          '<span class="w-3 h-7 rounded-full bg-gradient-to-b from-amber-400 to-rose-500"></span>' +
+          '<h2 class="text-2xl font-extrabold text-slate-800 dark:text-white">الأكثر استخداماً</h2>' +
+        '</div>' +
+        '<span id="topCountBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>' +
+      '</div>' +
+      '<div id="topGrid" class="bento-grid"></div>';
+    if (ai) main.insertBefore(sec, ai); else main.insertBefore(sec, main.firstChild);
+  }
+  function renderTop() {
+    ensureTopSection();
+    var sec = document.getElementById('topSection');
+    var grid = document.getElementById('topGrid');
+    if (!sec || !grid) return;
+    var stats = getStatsSafe();
+    var all = allPlatforms();
+    var byId = {};
+    all.forEach(function (p) { byId[p.id] = p; });
+    var entries = Object.keys(stats)
+      .map(function (id) { return { p: byId[id], n: Number(stats[id]) || 0 }; })
+      .filter(function (e) { return e.p && e.n > 0; })
+      .sort(function (a, b) { return b.n - a.n; })
+      .slice(0, 3);
+    var total = Object.keys(stats).reduce(function (s, id) { return s + (Number(stats[id]) || 0); }, 0);
+    var sig = entries.map(function (e) { return e.p.id + ':' + e.n; }).join('|') + '#' + total + '#' + all.length;
+    if (sig === topSig && sec.children.length) return;
+    topSig = sig;
+    if (!entries.length || !total) { sec.classList.add('hidden'); grid.innerHTML = ''; return; }
+    sec.classList.remove('hidden');
+    var badge = document.getElementById('topCountBadge');
+    if (badge) badge.textContent = 'أفضل ' + entries.length;
+    grid.innerHTML = entries.map(function (e, idx) {
+      var p = e.p;
+      var pct = Math.round((e.n / total) * 100);
+      var icon = p.svg ? p.svg : (faviconUrl(p.url) ? '<img src="' + faviconUrl(p.url) + '" alt="" onerror="this.remove()">' : '<span style="font-size:22px">🔗</span>');
+      return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" data-id="' + esc(p.id) + '" ' +
+        'class="bento-card glass-card ' + (idx === 0 ? 'bento-first' : '') + ' ' + esc(p.cardClass || '') + '">' +
+        '<div class="flex items-start justify-between gap-3">' +
+          '<div class="bento-icon ' + esc(p.iconBg || 'bg-sky-500/15 text-sky-500') + '">' + icon + '</div>' +
+          '<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">' + esc(p.badge || '') + '</span>' +
+        '</div>' +
+        '<h3 class="font-extrabold text-slate-800 dark:text-white">' + esc(p.name) + (p.arName ? ' <span class="text-sm font-semibold text-slate-400">(' + esc(p.arName) + ')</span>' : '') + '</h3>' +
+        (idx === 0 && p.description ? '<p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">' + esc(p.description) + '</p>' : '') +
+        '<div class="bento-bar"><span class="bento-fill" style="width:' + pct + '%"></span></div>' +
+        '<div class="bento-meta"><span>' + pct + '% من إجمالي الاستخدام</span><span>استُخدم ' + e.n + '×</span></div>' +
+      '</a>';
+    }).join('');
+  }
+  function setupTop() {
+    ensureTopSection();
+    renderTop();
+    // نقرة على بطاقة Bento: سجّل الاستخدام يدوياً ثم حدّث القسم
+    document.addEventListener('click', function (e) {
+      var card = e.target.closest ? e.target.closest('#topGrid .bento-card') : null;
+      if (card) {
+        var id = card.getAttribute('data-id');
+        try {
+          var stats = getStatsSafe();
+          stats[id] = (stats[id] || 0) + 1;
+          localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+        } catch (err) {}
+        if (typeof window.updateUsageSummary === 'function') { try { window.updateUsageSummary(); } catch (err) {} }
+        setTimeout(renderTop, 120);
+        return;
+      }
+      // أي بطاقة عادية: حدّث القسم بعد تسجيل النقرة الأصلي
+      if (e.target.closest && e.target.closest('.platform-card')) setTimeout(renderTop, 150);
+    }, true);
+    var reset = document.getElementById('resetStatsBtn');
+    if (reset) reset.addEventListener('click', function () { setTimeout(renderTop, 100); });
+  }
+
+  // ---------- بحث: إعادة حركة الدخول ----------
+  function setupSearchStagger() {
+    var input = document.getElementById('searchInput');
+    if (!input) return;
+    var t = null;
+    input.addEventListener('input', function () {
+      clearTimeout(t);
+      t = setTimeout(staggerCards, 120);
+    });
+  }
+
+  function init() {
+    try { injectStyles(); } catch (e) {}
+    try { injectGlows(); } catch (e) {}
+    try { injectLiveDots(); } catch (e) {}
+    try { setupSpotlight(); } catch (e) {}
+    try { setupViewSwitcher(); } catch (e) {}
+    try {
+      var mode = 'grid';
+      try { mode = localStorage.getItem(VIEW_KEY) || 'grid'; } catch (e) {}
+      applyViewMode(mode === 'list' ? 'list' : 'grid');
+    } catch (e) {}
+    try { setupPill(); } catch (e) {}
+    try { setupTop(); } catch (e) {}
+    try { setupSearchStagger(); } catch (e) {}
+    setTimeout(function () { try { staggerCards(); } catch (e) {} try { movePill(); } catch (e) {} try { renderTop(); } catch (e) {} }, 350);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+    <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('./sw.js').catch(function () {});
