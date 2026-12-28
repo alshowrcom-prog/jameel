@@ -1314,7 +1314,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       if (sums[p.category] != null) sums[p.category] += n;
       total += n;
     });
-    wrap.innerHTML = Object.keys(CAT_LABELS).map(function (cat) {
+    var __sig = JSON.stringify(stats);
+      if (wrap.getAttribute('data-sig') === __sig) return;
+      wrap.setAttribute('data-sig', __sig);
+      wrap.innerHTML = Object.keys(CAT_LABELS).map(function (cat) {
       var pct = total > 0 ? Math.round((sums[cat] / total) * 100) : 0;
       return '<div class="stat-row">' +
         '<span class="stat-label">' + CAT_LABELS[cat] + '</span>' +
@@ -2760,6 +2763,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
     ['aiGrid', 'socialGrid', 'videoGrid', 'messagingGrid'].forEach(function (gid) {
       var grid = document.getElementById(gid); if (!grid) return;
       var cards = Array.prototype.slice.call(grid.querySelectorAll('.platform-card'));
+      // تحقق أولاً: هل الترتيب الحالي يطابق المطلوب؟ (منع حلقة إعادة الترتيب اللانهائية)
+      var sorted = cards.slice().sort(function (a, b) {
+        return pinOrder(a.getAttribute('data-id')) - pinOrder(b.getAttribute('data-id'));
+      });
+      var inPlace = sorted.every(function (c, i) { return c === cards[i]; });
+      if (inPlace) return;
       cards.sort(function (a, b) {
         return pinOrder(a.getAttribute('data-id')) - pinOrder(b.getAttribute('data-id'));
       });
