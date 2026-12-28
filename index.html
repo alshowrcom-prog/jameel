@@ -837,8 +837,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
             const stats = getStats();
             stats[id] = (stats[id] || 0) + 1;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
-            renderPlatforms();
+            // لا نعيد رسم البطاقات هنا: إعادة الرسم تستبدل عناصر DOM لحظة النقر
+            // فيُلغى فتح الرابط في بعض المتصفحات. تحديث النصوص فقط:
             updateUsageSummary();
+            document.querySelectorAll('.platform-card').forEach(function (c) {
+                if (c.getAttribute('data-id') === id) {
+                    const foot = c.lastElementChild;
+                    if (foot) {
+                        const sp = foot.querySelectorAll('span');
+                        if (sp.length > 1) sp[sp.length - 1].textContent = 'استُخدم ' + stats[id] + '×';
+                    }
+                }
+            });
+            if (typeof window.__jameelStatsDirty === 'function') window.__jameelStatsDirty();
         }
 
         function updateUsageSummary() {
@@ -1160,8 +1171,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
           }
         });
       } else {
-        var fb = bar.querySelector('.fav-btn');
-        if (fb) fb.textContent = isFav(id) ? '★' : '☆';
+        var fb = card.querySelector('.card-actions .fav-btn');
+        var favText = isFav(id) ? '★' : '☆';
+        if (fb && fb.textContent !== favText) fb.textContent = favText;
       }
     });
   }
@@ -1302,7 +1314,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
   var CAT_COLORS = { ai: '#38bdf8', social: '#f472b6', video: '#fb7185', messaging: '#34d399' };
   function renderStats() {
     var wrap = document.getElementById('statsBars');
-    if (!wrap) return;
+    if (!wrap || !wrap.isConnected) return;
     var stats = (typeof getStats === 'function') ? getStats() : {};
     var all = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
     var byId = {}; all.forEach(function (p) { byId[p.id] = p; });
@@ -1646,7 +1658,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
     // إعادة تزيين البطاقات بعد كل رسم (البحث/الفلتر/النقرات تغيّر DOM)
     var gridHost = document.getElementById('aiGrid');
     if (gridHost && window.MutationObserver) {
-      var obs = new MutationObserver(function () { enhanceCards(); renderStats(); });
+      var __obsT = null;
+      var obs = new MutationObserver(function () { clearTimeout(__obsT); __obsT = setTimeout(function () { enhanceCards(); renderStats(); }, 120); });
       obs.observe(document.body, { childList: true, subtree: true });
     }
     // تحديث الإحصائيات عند أي نقرة مسجلة
