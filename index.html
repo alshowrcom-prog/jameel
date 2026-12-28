@@ -3266,55 +3266,48 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   // ---------- 8) وضع التوفير ----------
   var ecoOn = false;
-  var clockTimer = null;
+  // مؤقّت الساعة الوحيد: يُنشأ مرة واحدة ويُلغى/يُعاد ضبطه، ولا يُضاعف أبداً
+  var clockTimer = null, clockStarted = false;
+  function startEcoClock() {
+    var fn = null;
+    try { fn = window.__jameelUpdateClock || null; } catch (e) {}
+    if (!fn) return;
+    try { fn(); } catch (e) {}
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    clockTimer = setInterval(fn, ecoOn ? 60000 : 1000);
+    clockStarted = true;
+  }
+  function ensureEcoClock() {
+    if (clockStarted) return;
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      var fn = null;
+      try { fn = window.__jameelUpdateClock || null; } catch (e) {}
+      if (fn) { clearInterval(iv); startEcoClock(); }
+      else if (tries > 40) clearInterval(iv);
+    }, 100);
+  }
   function setEco(on, silent) {
     ecoOn = on;
     try { localStorage.setItem(ECO_KEY, on ? '1' : '0'); } catch (e) {}
     document.body.classList.toggle('eco-mode', on);
     var btn = document.getElementById('ecoBtn');
     if (btn) { btn.classList.toggle('active', on); btn.textContent = on ? '🌿 التوفير مفعّل' : '🌿 وضع التوفير'; }
-    // الساعة: كل ثانية ← كل دقيقة
-    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
-    var clockFn = null;
-    try { clockFn = window.__jameelUpdateClock || null; } catch (e) {}
-    if (clockFn) {
-      try { clockFn(); } catch (e) {}
-      clockTimer = setInterval(clockFn, on ? 60000 : 1000);
-    }
+    // الساعة: كل ثانية ← كل دقيقة (نفس المؤقّت الوحيد، بلا مضاعفة)
+    if (clockStarted) startEcoClock(); else ensureEcoClock();
     if (!silent) showToastSafe(on ? 'وضع التوفير مفعّل — خلفيات وتوهج وساعة أبطأ 🌿' : 'أُوقف وضع التوفير');
   }
   function setupEco() {
     var stored = '0';
     try { stored = localStorage.getItem(ECO_KEY) || '0'; } catch (e) {}
     ecoOn = stored === '1';
-    if (ecoOn) {
-      document.body.classList.add('eco-mode');
-      // استبدال مؤقتات الساعة الأصلية (كل ثانية) بمؤقت كل دقيقة
-      setTimeout(function () {
-        try {
-          var fn = window.__jameelUpdateClock || null;
-          if (fn) { fn(); }
-        } catch (e) {}
-      }, 50);
-      var tries = 0;
-      var iv = setInterval(function () {
-        tries++;
-        var fn = null;
-        try { fn = window.__jameelUpdateClock || null; } catch (e) {}
-        if (fn || tries > 20) {
-          clearInterval(iv);
-          if (fn) {
-            if (clockTimer) clearInterval(clockTimer);
-            clockTimer = setInterval(fn, 60000);
-            try { fn(); } catch (e) {}
-          }
-        }
-      }, 250);
-    }
-    var btn = document.getElementById('ecoBtn');
-    if (btn) btn.addEventListener('click', function () { setEco(!ecoOn); });
+    if (ecoOn) document.body.classList.add('eco-mode');
+    ensureEcoClock();
+    // ملاحظة: ربط زر التوفير يتم مرة واحدة فقط داخل setupUpgradeBar
   }
 
+  
   // ---------- شريط الأدوات ----------
   function setupUpgradeBar() {
     if (document.getElementById('upgradeBar')) return;
