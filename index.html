@@ -1004,6 +1004,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             const timeStr = now.toLocaleTimeString('ar-SY', {
                 hour: '2-digit', minute: '2-digit', second: '2-digit'
             });
+            window.__jameelUpdateClock = updateClock;
             document.getElementById('liveClock').textContent = `${dateStr} • ${timeStr}`;
             document.getElementById('currentYear').textContent = now.getFullYear();
         }
@@ -2597,6 +2598,811 @@ Check your Browserslist config to be sure that your targets are set up correctly
 })();
 
 </script>
+    <script>
+// ============================================================
+// ترقيات بوابة جميل الشورى (الدفعة الثالثة) — تُحمَّل بعد polish.js
+// 1) أزرار فتح متعددة الأنماط داخل البطاقة (Popup / نسخ / تثبيت يدوي)
+// 2) وضع المقارنة السريعة لأدوات الذكاء الاصطناعي (Split View + ملاحظات)
+// 3) فحص الروابط عند الطلب (Health Check بـ fetch no-cors + AbortController)
+// 4) استيراد إشارات المتصفح (Bookmarks HTML Parser)
+// 5) تجميعات مخصصة قابلة للطي (Custom Collections)
+// 6) ورقة اختصارات تفاعلية (Interactive Cheat Sheet + تعطيل الاختصارات)
+// 7) دعم الحسابات المتعددة كوسم بصري (شخصي / جامعي / قناة)
+// 8) وضع توفير البيانات والبطارية (Eco Mode)
+// ============================================================
+(function () {
+  'use strict';
+
+  var CUSTOM_KEY = 'jameel_custom_platforms_v2';
+  var PIN_KEY = 'jameel_pinned_v1';
+  var ACCT_KEY = 'jameel_accounts_v1';
+  var COLL_KEY = 'jameel_collections_v1';
+  var COLL_OPEN_KEY = 'jameel_collections_open_v1';
+  var CMP_KEY = 'jameel_compare_v1';
+  var SHORTCUT_KEY = 'jameel_shortcuts_off_v1';
+  var ECO_KEY = 'jameel_eco_v1';
+  var HEALTH_KEY = 'jameel_health_v1';
+  var ALLOWED_ACCOUNTS = ['شخصي', 'جامعي', 'قناة'];
+  var ACCOUNT_COLORS = { 'شخصي': '#38bdf8', 'جامعي': '#a78bfa', 'قناة': '#fb7185' };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function loadJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+    catch (e) { return fallback; }
+  }
+  function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  function showToastSafe(msg) { if (typeof window.showToast === 'function') window.showToast(msg); }
+  function basePlatforms() {
+    try { return (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : []; }
+    catch (e) { return []; }
+  }
+  function byIdMap() { var m = {}; basePlatforms().forEach(function (p) { m[p.id] = p; }); return m; }
+  function copyText(text) {
+    function fb() {
+      return new Promise(function (res) {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        ta.remove(); res();
+      });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { return fb(); });
+    }
+    return fb();
+  }
+  function recordVisit(id) {
+    if (typeof recordClick === 'function') { try { recordClick(id); } catch (e) {} }
+  }
+  function isTypingTarget(t) {
+    if (!t) return false;
+    var tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
+  }
+
+  // ---------- الأنماط ----------
+  function injectStyles() {
+    if (document.getElementById('upgradeStyles')) return;
+    var st = document.createElement('style');
+    st.id = 'upgradeStyles';
+    st.textContent = [
+      /* 1) أزرار البطاقة الموسّعة */
+      ".pin-btn.on{color:#f59e0b!important;border-color:#f59e0b!important}",
+      ".popup-btn{font-size:12px!important;font-weight:800}",
+      ".pinned-star{position:absolute;top:10px;inset-inline-end:10px;z-index:4;color:#f59e0b;font-size:17px;pointer-events:none;text-shadow:0 1px 6px rgba(245,158,11,.6)}",
+      ".platform-card.is-pinned{border-color:rgba(245,158,11,.65)!important;box-shadow:0 0 0 1px rgba(245,158,11,.35),0 14px 30px -14px rgba(245,158,11,.5)!important}",
+      /* 7) شارة الحساب */
+      ".acct-badge{font-size:10px;font-weight:800;padding:2px 9px;border-radius:999px;border:1px solid;display:inline-flex;align-items:center;gap:4px}",
+      ".acct-dot{width:6px;height:6px;border-radius:50%;display:inline-block}",
+      ".acct-btn{font-size:11px!important}",
+      /* 3) حالة الفحص */
+      ".health-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}",
+      ".health-dot.ok{background:#22c55e}",
+      ".health-dot.bad{background:#ef4444}",
+      ".health-dot.slow{background:#f59e0b}",
+      ".health-dot.wait{background:#94a3b8}",
+      ".health-meta{font-size:11px;font-weight:700;color:#94a3b8}",
+      ".health-meta.bad{color:#dc2626}",
+      ".health-meta.slow{color:#d97706}",
+      /* شريط الأدوات الجديد */
+      ".upgrade-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.7);border:1px solid #e2e8f0;border-radius:20px;padding:10px 14px;backdrop-filter:blur(10px);margin-bottom:24px}",
+      ".dark .upgrade-bar{background:rgba(15,23,42,.6);border-color:#1e293b}",
+      ".upgrade-bar .ws-title{font-size:13px;font-weight:800;color:#475569}",
+      ".dark .upgrade-bar .ws-title{color:#cbd5e1}",
+      ".up-btn{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid rgba(56,189,248,.4);background:rgba(56,189,248,.12);color:#0369a1;cursor:pointer;transition:all .2s}",
+      ".dark .up-btn{color:#7dd3fc}",
+      ".up-btn:hover{transform:translateY(-1px) scale(1.03);background:rgba(56,189,248,.22)}",
+      ".up-btn:active{transform:scale(.97)}",
+      ".up-btn.active{background:#059669!important;color:#fff!important;border-color:transparent!important}",
+      /* 2) المقارنة */
+      ".cmp-box{margin-top:6vh;width:100%;max-width:860px;background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(2,6,23,.35);max-height:88vh;overflow-y:auto}",
+      ".dark .cmp-box{background:#0f172a;border-color:#1e293b}",
+      ".cmp-grid{display:grid;grid-template-columns:1fr;gap:16px}",
+      "@media(min-width:700px){.cmp-grid{grid-template-columns:1fr 1fr}}",
+      ".cmp-col{border:1px solid #e2e8f0;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}",
+      ".dark .cmp-col{border-color:#334155}",
+      ".cmp-col select{width:100%;padding:10px;border-radius:12px;background:#f1f5f9;border:1px solid transparent;color:#1e293b;font-size:14px;font-weight:700}",
+      ".dark .cmp-col select{background:#1e293b;color:#f1f5f9}",
+      ".cmp-col textarea{min-height:120px;resize:vertical}",
+      /* 6) ورقة الاختصارات */
+      ".sc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(148,163,184,.18)}",
+      ".sc-keys{display:flex;gap:6px;flex-wrap:wrap;flex:none}",
+      ".kbd{font-family:inherit;font-size:12px;font-weight:800;padding:3px 9px;border-radius:8px;background:#e2e8f0;border:1px solid #cbd5e1;border-bottom-width:2px;color:#334155}",
+      ".dark .kbd{background:#1e293b;border-color:#334155;color:#e2e8f0}",
+      ".sc-toggle{padding:6px 13px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid #cbd5e1;background:transparent;color:#475569;cursor:pointer;flex:none}",
+      ".dark .sc-toggle{border-color:#334155;color:#cbd5e1}",
+      ".sc-toggle.on{background:#059669;color:#fff;border-color:transparent}",
+      /* 5) التجميعات */
+      ".collections-wrap{margin-bottom:24px;display:flex;flex-direction:column;gap:10px}",
+      ".coll-box{border:1px solid #e2e8f0;border-radius:20px;background:rgba(255,255,255,.7);backdrop-filter:blur(10px);overflow:hidden}",
+      ".dark .coll-box{background:rgba(15,23,42,.6);border-color:#1e293b}",
+      ".coll-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:13px 18px;background:transparent;border:none;cursor:pointer;text-align:right}",
+      ".coll-title{font-size:15px;font-weight:800;color:#1e293b}",
+      ".dark .coll-title{color:#f8fafc}",
+      ".coll-count{font-size:11px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(56,189,248,.15);color:#0284c7}",
+      ".coll-body{padding:0 14px 14px;display:flex;flex-direction:column;gap:8px}",
+      ".coll-body.hidden{display:none}",
+      ".coll-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;border:1px solid #e2e8f0;background:rgba(241,245,249,.8);text-decoration:none;color:#1e293b;font-weight:700;font-size:14px}",
+      ".dark .coll-item{background:rgba(30,41,59,.7);border-color:#334155;color:#e2e8f0}",
+      ".coll-item:hover{border-color:#38bdf8}",
+      ".coll-del{padding:5px 11px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid rgba(239,68,68,.45);color:#dc2626;background:transparent;cursor:pointer;flex:none}",
+      ".coll-empty{font-size:13px;color:#94a3b8;text-align:center;padding:8px 0}",
+      /* 8) وضع التوفير */
+      "body.eco-mode .ambient-glow{display:none!important}",
+      "body.eco-mode .platform-card,body.eco-mode .bento-card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}",
+      "body.eco-mode .platform-card::after,body.eco-mode .bento-card::after{display:none!important}",
+      "body.eco-mode .card-enter{animation:none!important}",
+      "body.eco-mode #scrollProgress{display:none!important}",
+      "body.eco-mode .live-dot{animation:none!important}",
+      "body.eco-mode .filter-btn,body.eco-mode .ws-btn,body.eco-mode .up-btn{transition:none!important}",
+      "body.minimal-mode .upgrade-bar,body.minimal-mode .collections-wrap{display:none!important}"
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  // ---------- 1) التثبيت اليدوي ----------
+  function getPins() { var v = loadJSON(PIN_KEY, []); return Array.isArray(v) ? v : []; }
+  function isPinned(id) { return getPins().indexOf(id) !== -1; }
+  function togglePin(id) {
+    var pins = getPins(); var i = pins.indexOf(id);
+    if (i === -1) { pins.push(id); showToastSafe('ثُبّتت المنصة في الأعلى 📌'); }
+    else { pins.splice(i, 1); showToastSafe('أُلغي التثبيت'); }
+    saveJSON(PIN_KEY, pins);
+    applyPins(); polishCardActions();
+  }
+  function pinOrder(id) { var i = getPins().indexOf(id); return i === -1 ? 9999 : i; }
+  function applyPins() {
+    ['aiGrid', 'socialGrid', 'videoGrid', 'messagingGrid'].forEach(function (gid) {
+      var grid = document.getElementById(gid); if (!grid) return;
+      var cards = Array.prototype.slice.call(grid.querySelectorAll('.platform-card'));
+      cards.sort(function (a, b) {
+        return pinOrder(a.getAttribute('data-id')) - pinOrder(b.getAttribute('data-id'));
+      });
+      cards.forEach(function (c) { grid.appendChild(c); });
+    });
+    document.querySelectorAll('.platform-card').forEach(function (card) {
+      var id = card.getAttribute('data-id');
+      var pinned = isPinned(id);
+      card.classList.toggle('is-pinned', pinned);
+      var star = card.querySelector('.pinned-star');
+      if (pinned && !star) {
+        star = document.createElement('span');
+        star.className = 'pinned-star'; star.textContent = '★';
+        card.appendChild(star);
+      } else if (!pinned && star) { star.remove(); }
+      var pb = card.querySelector('.pin-btn');
+      if (pb) pb.classList.toggle('on', pinned);
+    });
+  }
+
+  // ---------- 7) الحسابات المتعددة ----------
+  function getAccounts() { var v = loadJSON(ACCT_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
+  function accountFor(id) { var a = getAccounts()[id]; return ALLOWED_ACCOUNTS.indexOf(a) !== -1 ? a : ''; }
+  function acctBadgeHTML(acct) {
+    if (!acct) return '';
+    return '<span class="acct-badge" style="border-color:' + ACCOUNT_COLORS[acct] + ';color:' + ACCOUNT_COLORS[acct] + '">' +
+      '<span class="acct-dot" style="background:' + ACCOUNT_COLORS[acct] + '"></span>' + esc(acct) + '</span>';
+  }
+
+  // ---------- تعزيز البطاقات: Popup + نسخ + تثبيت + حساب ----------
+  function polishCardActions() {
+    var byId = byIdMap();
+    document.querySelectorAll('.platform-card').forEach(function (card) {
+      var id = card.getAttribute('data-id');
+      var p = byId[id]; if (!p) return;
+      var actions = card.querySelector('.card-actions');
+      if (actions) {
+        if (!actions.querySelector('.popup-btn')) {
+          var pop = document.createElement('button');
+          pop.type = 'button'; pop.className = 'mini-btn popup-btn'; pop.textContent = '⧉';
+          pop.title = 'فتح في نافذة منبثقة'; pop.setAttribute('aria-label', 'فتح في نافذة منبثقة');
+          pop.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var w = null;
+            try { w = window.open(p.url, 'jameel_popup_' + id, 'popup,width=1100,height=750,noopener'); } catch (err) { w = null; }
+            if (!w) { showToastSafe('⚠ حظر المتصفح النافذة المنبثقة — جرّب الفتح العادي'); }
+            else { recordVisit(id); showToastSafe('فُتحت ' + p.name + ' في نافذة منبثقة'); }
+          });
+          actions.appendChild(pop);
+        }
+        if (!actions.querySelector('.pin-btn')) {
+          var pin = document.createElement('button');
+          pin.type = 'button'; pin.className = 'mini-btn pin-btn'; pin.textContent = '📌';
+          pin.title = 'تثبيت في أعلى القسم'; pin.setAttribute('aria-label', 'تثبيت في أعلى القسم');
+          pin.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation(); togglePin(id);
+          });
+          actions.appendChild(pin);
+        }
+        if (!actions.querySelector('.acct-btn')) {
+          var ab = document.createElement('button');
+          ab.type = 'button'; ab.className = 'mini-btn acct-btn'; ab.textContent = '👤';
+          ab.title = 'حساب الدخول: شخصي / جامعي / قناة'; ab.setAttribute('aria-label', 'تعيين حساب الدخول');
+          ab.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var cur = accountFor(id);
+            var val = prompt('حساب الدخول لهذه المنصة (شخصي، جامعي، قناة) — اتركه فارغاً للإزالة:', cur);
+            if (val === null) return;
+            val = val.trim();
+            var map = getAccounts();
+            if (!val) delete map[id];
+            else if (ALLOWED_ACCOUNTS.indexOf(val) !== -1) map[id] = val;
+            else { showToastSafe('حساب غير معروف — اختر: ' + ALLOWED_ACCOUNTS.join('، ')); return; }
+            saveJSON(ACCT_KEY, map);
+            showToastSafe(val ? 'حُفظ حساب «' + val + '»' : 'أُزيل حساب الدخول');
+            card.removeAttribute('data-acctkey');
+            polishCardActions();
+          });
+          actions.appendChild(ab);
+        }
+      }
+      // شارة الحساب بجانب وسوم البطاقة
+      var acct = accountFor(id);
+      var acctKey = acct || '-';
+      if (card.getAttribute('data-acctkey') !== acctKey) {
+        card.setAttribute('data-acctkey', acctKey);
+        var tagsBox = card.querySelector('.micro-tags');
+        var old = card.querySelector('.acct-badge');
+        if (old) old.remove();
+        if (tagsBox && acct) tagsBox.insertAdjacentHTML('beforeend', acctBadgeHTML(acct));
+      }
+      // نقطة صحة الرابط (تظهر بعد الفحص فقط)
+      var health = getHealth()[id];
+      var extra = card.querySelector('.card-extra');
+      if (extra) {
+        var hd = extra.querySelector('.health-line');
+        if (health) {
+          if (!hd) {
+            hd = document.createElement('div');
+            hd.className = 'health-line';
+            hd.style.display = 'flex'; hd.style.alignItems = 'center'; hd.style.gap = '6px';
+            extra.appendChild(hd);
+          }
+          var cls = health.status === 'ok' ? 'ok' : (health.status === 'slow' ? 'slow' : (health.status === 'wait' ? 'wait' : 'bad'));
+          var meta = health.status === 'ok' ? ('سليم • ' + health.ms + 'ms')
+            : health.status === 'slow' ? ('بطيء • ' + health.ms + 'ms')
+            : health.status === 'wait' ? 'جارٍ الفحص…'
+            : 'لا يستجيب';
+          var want = '<span class="health-dot ' + cls + '"></span><span class="health-meta' + (cls === 'bad' ? ' bad' : cls === 'slow' ? ' slow' : '') + '">' + esc(meta) + '</span>';
+          if (hd.innerHTML !== want) hd.innerHTML = want;
+        } else if (hd) { hd.remove(); }
+      }
+    });
+    applyPins();
+  }
+
+  // ---------- 3) فحص الروابط عند الطلب ----------
+  function getHealth() { var v = loadJSON(HEALTH_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
+  function setHealth(id, val) { var h = getHealth(); h[id] = val; saveJSON(HEALTH_KEY, h); }
+  function checkUrl(url, timeoutMs) {
+    return new Promise(function (resolve) {
+      var ctrl = ('AbortController' in window) ? new AbortController() : null;
+      var t0 = Date.now(); var done = false;
+      var timer = setTimeout(function () {
+        if (done) return; done = true;
+        if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+        resolve({ status: 'bad', ms: timeoutMs });
+      }, timeoutMs);
+      function finish(status) {
+        if (done) return; done = true;
+        clearTimeout(timer);
+        resolve({ status: status, ms: Date.now() - t0 });
+      }
+      try {
+        fetch(url, { mode: 'no-cors', signal: ctrl ? ctrl.signal : undefined, credentials: 'omit', cache: 'no-store' })
+          .then(function () { finish((Date.now() - t0) > 4000 ? 'slow' : 'ok'); })
+          .catch(function () { finish('bad'); });
+      } catch (e) { finish('bad'); }
+    });
+  }
+  var healthRunning = false;
+  function runHealthCheck() {
+    if (healthRunning) { showToastSafe('الفحص جارٍ بالفعل…'); return; }
+    var list = basePlatforms();
+    if (!list.length) { showToastSafe('لا توجد منصات لفحصها'); return; }
+    healthRunning = true;
+    showToastSafe('بدء فحص ' + list.length + ' رابطاً…');
+    var queue = list.slice(); var bad = 0, slow = 0, idx = 0;
+    function next() {
+      if (idx >= queue.length) {
+        healthRunning = false;
+        var parts = [];
+        if (bad) parts.push(bad + ' لا يستجيب');
+        if (slow) parts.push(slow + ' بطيء');
+        showToastSafe(parts.length ? ('⚠ ' + parts.join('، ') + ' — راجع النقاط على البطاقات') : '✓ كل الروابط سليمة');
+        return;
+      }
+      var p = queue[idx++];
+      setHealth(p.id, { status: 'wait', ms: 0 });
+      polishCardActions();
+      checkUrl(p.url, 8000).then(function (r) {
+        setHealth(p.id, r);
+        if (r.status === 'bad') bad++; else if (r.status === 'slow') slow++;
+        polishCardActions();
+        next();
+      });
+    }
+    next();
+  }
+
+  // ---------- 2) المقارنة السريعة ----------
+  var cmpModal = null;
+  function cmpState() {
+    var v = loadJSON(CMP_KEY, {});
+    return (v && typeof v === 'object') ? v : {};
+  }
+  function aiOptions(selected) {
+    var ai = basePlatforms().filter(function (p) { return p.category === 'ai'; });
+    return ai.map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+  }
+  function cmpColumn(side, selectedId, note) {
+    var p = byIdMap()[selectedId];
+    var openBtn = p ? '<a class="ws-link" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" data-cmpopen="' + esc(p.id) + '"><span>' + esc(p.name) + ' ↗</span></a>' : '';
+    return '<div class="cmp-col">' +
+      '<select data-cmpselect="' + side + '" aria-label="اختر أداة الذكاء الاصطناعي">' + aiOptions(selectedId) + '</select>' +
+      openBtn +
+      '<textarea class="pm-input" data-cmpnote="' + side + '" placeholder="دوّن مخرجات هذه الأداة أو الفكرة التي جربتها فيها…">' + esc(note || '') + '</textarea>' +
+    '</div>';
+  }
+  function openCompare() {
+    if (!cmpModal) {
+      cmpModal = document.createElement('div');
+      cmpModal.id = 'compareModal';
+      cmpModal.className = 'modal-overlay hidden';
+      cmpModal.innerHTML =
+        '<div class="cmp-box" role="dialog" aria-modal="true">' +
+          '<div class="flex items-center justify-between mb-4">' +
+            '<h3 class="text-lg font-extrabold text-slate-800 dark:text-white">⚖️ مقارنة سريعة — أدوات الذكاء الاصطناعي</h3>' +
+            '<button type="button" id="cmpClose" class="mini-btn" aria-label="إغلاق">✕</button>' +
+          '</div>' +
+          '<div id="cmpBody"></div>' +
+        '</div>';
+      document.body.appendChild(cmpModal);
+      cmpModal.addEventListener('click', function (e) { if (e.target === cmpModal) closeCompare(); });
+      cmpModal.querySelector('#cmpClose').addEventListener('click', closeCompare);
+      cmpModal.addEventListener('change', function (e) {
+        var sel = e.target.closest ? e.target.closest('[data-cmpselect]') : null;
+        if (sel) {
+          var st = cmpState(); st[sel.getAttribute('data-cmpselect')] = sel.value; saveJSON(CMP_KEY, st);
+          renderCompare(); return;
+        }
+        var ta = e.target.closest ? e.target.closest('[data-cmpnote]') : null;
+        if (ta) {
+          var st2 = cmpState(); st2['note_' + ta.getAttribute('data-cmpnote')] = ta.value; saveJSON(CMP_KEY, st2);
+        }
+      });
+      cmpModal.addEventListener('input', function (e) {
+        var ta = e.target.closest ? e.target.closest('[data-cmpnote]') : null;
+        if (ta) {
+          var st = cmpState(); st['note_' + ta.getAttribute('data-cmpnote')] = ta.value; saveJSON(CMP_KEY, st);
+        }
+      });
+      cmpModal.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('[data-cmpopen]') : null;
+        if (a) recordVisit(a.getAttribute('data-cmpopen'));
+      });
+    }
+    renderCompare();
+    cmpModal.classList.remove('hidden');
+  }
+  function renderCompare() {
+    var body = cmpModal && cmpModal.querySelector('#cmpBody'); if (!body) return;
+    var st = cmpState();
+    var ai = basePlatforms().filter(function (p) { return p.category === 'ai'; });
+    var defA = (ai[0] && ai[0].id) || ''; var defB = (ai[1] && ai[1].id) || defA;
+    body.innerHTML = '<div class="cmp-grid">' +
+      cmpColumn('a', st.a || defA, st.note_a || '') +
+      cmpColumn('b', st.b || defB, st.note_b || '') +
+    '</div><p class="text-xs font-semibold text-slate-400 mt-4">تُحفظ اختياراتك وملاحظاتك تلقائياً في هذا المتصفح.</p>';
+  }
+  function closeCompare() { if (cmpModal) cmpModal.classList.add('hidden'); }
+
+  // ---------- 4) استيراد إشارات المتصفح ----------
+  function normUrl(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u;
+  }
+  function importBookmarks(file, category) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var doc = new DOMParser().parseFromString(String(reader.result || ''), 'text/html');
+        var links = doc.querySelectorAll('a[href]');
+        var existing = {};
+        basePlatforms().forEach(function (p) { existing[p.url] = true; });
+        var custom = loadJSON(CUSTOM_KEY, []); if (!Array.isArray(custom)) custom = [];
+        custom.forEach(function (p) { existing[p.url] = true; });
+        var added = 0;
+        links.forEach(function (a) {
+          var url = normUrl(a.getAttribute('href'));
+          var name = (a.textContent || '').trim();
+          if (!url || !name || existing[url]) return;
+          if (url.indexOf('javascript:') === 0) return;
+          existing[url] = true;
+          custom.push({
+            id: 'bm_' + Date.now().toString(36) + '_' + (added++),
+            name: name.slice(0, 60), arName: '', category: category || 'messaging',
+            badge: 'إشارة', url: url, description: '',
+            cardClass: 'card-manus', iconBg: 'bg-sky-500/15 text-sky-500', svg: ''
+          });
+        });
+        if (!added) { showToastSafe('لم يُعثر على روابط جديدة في الملف'); return; }
+        saveJSON(CUSTOM_KEY, custom);
+        showToastSafe('استُوردت ' + added + ' إشارة مرجعية ✓');
+        setTimeout(function () { location.reload(); }, 500);
+      } catch (e) { showToastSafe('تعذّرت قراءة ملف الإشارات'); }
+    };
+    reader.readAsText(file);
+  }
+  function setupBookmarkImport() {
+    if (document.getElementById('bmFile')) return;
+    var host = document.getElementById('upgradeBarHost'); if (!host) return;
+    var label = document.createElement('label');
+    label.className = 'up-btn';
+    label.textContent = '📥 استيراد إشارات المتصفح';
+    label.title = 'اختر ملف bookmarks.html المصدَّر من Chrome أو Edge — تُضاف الروابط إلى «المراسلة والعمل»';
+    var input = document.createElement('input');
+    input.type = 'file'; input.id = 'bmFile';
+    input.accept = '.html,.htm,text/html'; input.className = 'hidden';
+    input.addEventListener('change', function () {
+      importBookmarks(input.files[0], 'messaging');
+      input.value = '';
+    });
+    label.appendChild(input);
+    host.appendChild(label);
+  }
+
+  // ---------- 5) التجميعات المخصصة ----------
+  function getCollections() { var v = loadJSON(COLL_KEY, []); return Array.isArray(v) ? v : []; }
+  function getOpenColls() { var v = loadJSON(COLL_OPEN_KEY, []); return Array.isArray(v) ? v : []; }
+  function collById(id) {
+    var list = getCollections();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function createCollection(name) {
+    var list = getCollections();
+    var c = { id: 'coll_' + Date.now().toString(36), name: name, items: [] };
+    list.push(c); saveJSON(COLL_KEY, list);
+    return c;
+  }
+  function deleteCollection(id) {
+    saveJSON(COLL_KEY, getCollections().filter(function (c) { return c.id !== id; }));
+    saveJSON(COLL_OPEN_KEY, getOpenColls().filter(function (x) { return x !== id; }));
+    renderCollections();
+  }
+  function toggleInCollection(collId, platId) {
+    var list = getCollections();
+    list = list.map(function (c) {
+      if (c.id !== collId) return c;
+      var items = (c.items || []).slice();
+      var i = items.indexOf(platId);
+      if (i === -1) items.push(platId); else items.splice(i, 1);
+      return { id: c.id, name: c.name, items: items };
+    });
+    saveJSON(COLL_KEY, list);
+    renderCollections();
+  }
+  function renderCollections() {
+    var wrap = document.getElementById('collectionsWrap'); if (!wrap) return;
+    var byId = byIdMap();
+    var open = getOpenColls();
+    var list = getCollections();
+    if (!list.length) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = list.map(function (c) {
+      var isOpen = open.indexOf(c.id) !== -1;
+      var items = (c.items || []).map(function (id) { return byId[id]; }).filter(Boolean);
+      var body = isOpen
+        ? (items.length
+            ? items.map(function (p) {
+                return '<a class="coll-item" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" data-collopen="' + esc(p.id) + '">' +
+                  '<span>' + esc(p.name) + (p.arName ? ' <span class="text-slate-400 text-xs">(' + esc(p.arName) + ')</span>' : '') + '</span>' +
+                  '<span class="text-xs font-bold text-sky-500">فتح ↗</span></a>';
+              }).join('')
+            : '<p class="coll-empty">فارغة — أضف منصات من زر «تجميعات» على البطاقة</p>')
+        : '';
+      return '<div class="coll-box" data-coll="' + esc(c.id) + '">' +
+        '<button type="button" class="coll-head" data-colltoggle="' + esc(c.id) + '">' +
+          '<span class="coll-title">' + esc(c.name) + '</span>' +
+          '<span class="flex items-center gap-2"><span class="coll-count">' + items.length + ' منصات</span><span class="text-slate-400 font-bold">' + (isOpen ? '▾' : '▸') + '</span></span>' +
+        '</button>' +
+        '<div class="coll-body' + (isOpen ? '' : ' hidden') + '">' + body +
+          '<div class="text-left"><button type="button" class="coll-del" data-colldel="' + esc(c.id) + '">حذف المجموعة</button></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function setupCollections() {
+    var wrap = document.getElementById('collectionsWrap'); if (!wrap) return;
+    renderCollections();
+    wrap.addEventListener('click', function (e) {
+      var del = e.target.closest ? e.target.closest('[data-colldel]') : null;
+      if (del) {
+        e.preventDefault();
+        var c = collById(del.getAttribute('data-colldel'));
+        if (c && confirm('حذف مجموعة «' + c.name + '» نهائياً؟')) {
+          deleteCollection(c.id); showToastSafe('حُذفت المجموعة');
+        }
+        return;
+      }
+      var head = e.target.closest ? e.target.closest('[data-colltoggle]') : null;
+      if (head) {
+        var id = head.getAttribute('data-colltoggle');
+        var open = getOpenColls(); var i = open.indexOf(id);
+        if (i === -1) open.push(id); else open.splice(i, 1);
+        saveJSON(COLL_OPEN_KEY, open);
+        renderCollections();
+        return;
+      }
+      var link = e.target.closest ? e.target.closest('[data-collopen]') : null;
+      if (link) recordVisit(link.getAttribute('data-collopen'));
+    });
+  }
+  function addToCollectionFlow(platId) {
+    var list = getCollections();
+    if (!list.length) {
+      var name = prompt('اسم مجموعتك الأولى (مثال: محاضرات تشرين):');
+      if (!name || !name.trim()) return;
+      var c = createCollection(name.trim());
+      toggleInCollection(c.id, platId);
+      var open = getOpenColls(); if (open.indexOf(c.id) === -1) open.push(c.id);
+      saveJSON(COLL_OPEN_KEY, open);
+      renderCollections();
+      showToastSafe('أُنشئت مجموعة «' + c.name + '» وأُضيفت إليها المنصة ✓');
+      return;
+    }
+    var menu = list.map(function (c, i) { return (i + 1) + ') ' + c.name; }).join('\n');
+    var val = prompt('أضف المنصة إلى أي مجموعة؟ اكتب رقم المجموعة أو اسماً جديداً لإنشاء مجموعة:\n' + menu, '1');
+    if (val === null) return;
+    val = val.trim(); if (!val) return;
+    var idx = parseInt(val, 10);
+    var target = null;
+    if (!isNaN(idx) && String(idx) === val && list[idx - 1]) target = list[idx - 1];
+    if (!target) {
+      var found = null;
+      list.forEach(function (c) { if (c.name === val) found = c; });
+      target = found || createCollection(val);
+    }
+    toggleInCollection(target.id, platId);
+    showToastSafe('حُدّثت مجموعة «' + target.name + '» ✓');
+  }
+
+  // ---------- 6) ورقة الاختصارات ----------
+  var SHORTCUTS = [
+    { id: 'palette', label: 'لوحة الأوامر', keys: ['Ctrl', 'K'] },
+    { id: 'search', label: 'الانتقال إلى البحث', keys: ['/'] },
+    { id: 'close', label: 'إغلاق النوافذ', keys: ['Esc'] },
+    { id: 'quick', label: 'فتح المنصة رقم N من البطاقات الظاهرة', keys: ['Alt', '1–9'] },
+    { id: 'minimal', label: 'وضع التركيز البصري', keys: ['Alt', 'M'] },
+    { id: 'arrows', label: 'التنقل بين البطاقات بالأسهم', keys: ['↑', '↓', '←', '→'] },
+    { id: 'enter', label: 'فتح أول نتيجة بحث', keys: ['Enter'] }
+  ];
+  function getDisabledShortcuts() { var v = loadJSON(SHORTCUT_KEY, []); return Array.isArray(v) ? v : []; }
+  function isShortcutOff(id) { return getDisabledShortcuts().indexOf(id) !== -1; }
+  function setShortcutOff(id, off) {
+    var list = getDisabledShortcuts(); var i = list.indexOf(id);
+    if (off && i === -1) list.push(id);
+    if (!off && i !== -1) list.splice(i, 1);
+    saveJSON(SHORTCUT_KEY, list);
+  }
+  var cheatModal = null;
+  function openCheatSheet() {
+    if (!cheatModal) {
+      cheatModal = document.createElement('div');
+      cheatModal.id = 'cheatModal';
+      cheatModal.className = 'modal-overlay hidden';
+      cheatModal.innerHTML =
+        '<div class="modal-box" role="dialog" aria-modal="true">' +
+          '<div class="flex items-center justify-between mb-4">' +
+            '<h3 class="text-lg font-extrabold text-slate-800 dark:text-white">⌨️ اختصارات لوحة المفاتيح</h3>' +
+            '<button type="button" id="scClose" class="mini-btn" aria-label="إغلاق">✕</button>' +
+          '</div>' +
+          '<div id="scBody"></div>' +
+          '<p class="text-xs font-semibold text-slate-400 mt-4">عطّل أي اختصار يتعارض مع إضافات متصفحك — يُحفظ اختيارك تلقائياً.</p>' +
+        '</div>';
+      document.body.appendChild(cheatModal);
+      cheatModal.addEventListener('click', function (e) { if (e.target === cheatModal) cheatModal.classList.add('hidden'); });
+      cheatModal.querySelector('#scClose').addEventListener('click', function () { cheatModal.classList.add('hidden'); });
+      cheatModal.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-sctoggle]') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-sctoggle');
+        setShortcutOff(id, !isShortcutOff(id));
+        renderCheatSheet();
+        showToastSafe(isShortcutOff(id) ? 'عُطّل الاختصار' : 'فُعّل الاختصار ✓');
+      });
+    }
+    renderCheatSheet();
+    cheatModal.classList.remove('hidden');
+  }
+  function renderCheatSheet() {
+    var body = cheatModal && cheatModal.querySelector('#scBody'); if (!body) return;
+    body.innerHTML = SHORTCUTS.map(function (s) {
+      var off = isShortcutOff(s.id);
+      return '<div class="sc-row">' +
+        '<span class="font-bold text-sm text-slate-700 dark:text-slate-200">' + esc(s.label) + '</span>' +
+        '<span class="sc-keys">' + s.keys.map(function (k) { return '<span class="kbd">' + esc(k) + '</span>'; }).join('') + '</span>' +
+        '<button type="button" class="sc-toggle' + (off ? '' : ' on') + '" data-sctoggle="' + esc(s.id) + '">' + (off ? 'معطّل' : 'مفعّل') + '</button>' +
+      '</div>';
+    }).join('');
+  }
+  // حارس اختصارات: يعترض الاختصارات المعطّلة قبل وصولها لبقية المعالجات
+  function setupShortcutGuard() {
+    document.addEventListener('keydown', function (e) {
+      var off = getDisabledShortcuts();
+      if (!off.length) return;
+      var hit = null;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') hit = 'palette';
+      else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) hit = 'search';
+      else if (e.key === 'Escape') hit = 'close';
+      else if (e.altKey && /^[1-9]$/.test(e.key)) hit = 'quick';
+      else if (e.altKey && (e.key.toLowerCase() === 'm' || e.key === 'ؤ')) hit = 'minimal';
+      else if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) !== -1) hit = 'arrows';
+      else if (e.key === 'Enter' && e.target && e.target.id === 'searchInput') hit = 'enter';
+      if (hit && off.indexOf(hit) !== -1) {
+        e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+      }
+    }, true);
+  }
+
+  // ---------- 8) وضع التوفير ----------
+  var ecoOn = false;
+  var clockTimer = null;
+  function setEco(on, silent) {
+    ecoOn = on;
+    try { localStorage.setItem(ECO_KEY, on ? '1' : '0'); } catch (e) {}
+    document.body.classList.toggle('eco-mode', on);
+    var btn = document.getElementById('ecoBtn');
+    if (btn) { btn.classList.toggle('active', on); btn.textContent = on ? '🌿 التوفير مفعّل' : '🌿 وضع التوفير'; }
+    // الساعة: كل ثانية ← كل دقيقة
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    var clockFn = null;
+    try { clockFn = window.__jameelUpdateClock || null; } catch (e) {}
+    if (clockFn) {
+      try { clockFn(); } catch (e) {}
+      clockTimer = setInterval(clockFn, on ? 60000 : 1000);
+    }
+    if (!silent) showToastSafe(on ? 'وضع التوفير مفعّل — خلفيات وتوهج وساعة أبطأ 🌿' : 'أُوقف وضع التوفير');
+  }
+  function setupEco() {
+    var stored = '0';
+    try { stored = localStorage.getItem(ECO_KEY) || '0'; } catch (e) {}
+    ecoOn = stored === '1';
+    if (ecoOn) {
+      document.body.classList.add('eco-mode');
+      // استبدال مؤقتات الساعة الأصلية (كل ثانية) بمؤقت كل دقيقة
+      setTimeout(function () {
+        try {
+          var fn = window.__jameelUpdateClock || null;
+          if (fn) { fn(); }
+        } catch (e) {}
+      }, 50);
+      var tries = 0;
+      var iv = setInterval(function () {
+        tries++;
+        var fn = null;
+        try { fn = window.__jameelUpdateClock || null; } catch (e) {}
+        if (fn || tries > 20) {
+          clearInterval(iv);
+          if (fn) {
+            if (clockTimer) clearInterval(clockTimer);
+            clockTimer = setInterval(fn, 60000);
+            try { fn(); } catch (e) {}
+          }
+        }
+      }, 250);
+    }
+    var btn = document.getElementById('ecoBtn');
+    if (btn) btn.addEventListener('click', function () { setEco(!ecoOn); });
+  }
+
+  // ---------- شريط الأدوات ----------
+  function setupUpgradeBar() {
+    if (document.getElementById('upgradeBar')) return;
+    var main = document.querySelector('main'); if (!main) return;
+    var bar = document.createElement('div');
+    bar.id = 'upgradeBar';
+    bar.className = 'upgrade-bar';
+    bar.innerHTML =
+      '<span class="ws-title">✨ أدوات متقدمة:</span>' +
+      '<button type="button" class="up-btn" id="compareBtn" title="مقارنة أداتي ذكاء اصطناعي جنباً إلى جنب">⚖️ مقارنة AI</button>' +
+      '<button type="button" class="up-btn" id="healthBtn" title="فحص إمكانية الوصول إلى كل الروابط عند الطلب">🩺 فحص الروابط</button>' +
+      '<span id="upgradeBarHost" class="flex items-center gap-2 flex-wrap"></span>' +
+      '<button type="button" class="up-btn" id="ecoBtn" title="إيقاف الخلفيات والتوهج وإبطاء الساعة لتوفير البطارية والبيانات">🌿 وضع التوفير</button>';
+    var anchor = document.getElementById('workspaceBar') || document.getElementById('topSection') || document.getElementById('aiSection') || main.firstChild;
+    if (anchor && anchor.parentElement === main) main.insertBefore(bar, anchor.nextSibling);
+    else main.insertBefore(bar, main.firstChild);
+    bar.querySelector('#compareBtn').addEventListener('click', openCompare);
+    bar.querySelector('#healthBtn').addEventListener('click', runHealthCheck);
+    bar.querySelector('#ecoBtn').addEventListener('click', function () { setEco(!ecoOn); });
+    setupBookmarkImport();
+  }
+
+  // ---------- زر الاختصارات في التذييل + زر التجميعات في البطاقات ----------
+  function setupFooterCheatBtn() {
+    var footer = document.querySelector('footer'); if (!footer) return;
+    if (footer.querySelector('#cheatBtn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'cheatBtn';
+    btn.className = 'up-btn'; btn.textContent = '? الاختصارات';
+    btn.title = 'عرض اختصارات لوحة المفاتيح وتعطيل ما يتعارض مع إضافات متصفحك';
+    btn.addEventListener('click', openCheatSheet);
+    footer.appendChild(btn);
+  }
+  function polishCollectionBtns() {
+    document.querySelectorAll('.platform-card').forEach(function (card) {
+      var id = card.getAttribute('data-id');
+      var actions = card.querySelector('.card-actions');
+      if (actions && !actions.querySelector('.coll-btn')) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'mini-btn coll-btn'; b.textContent = '🗂';
+        b.title = 'إضافة إلى تجميعة مخصصة'; b.setAttribute('aria-label', 'إضافة إلى تجميعة');
+        b.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation(); addToCollectionFlow(id);
+        });
+        actions.appendChild(b);
+      }
+    });
+  }
+
+  // ---------- إقلاع ----------
+  function ensureCollectionsWrap() {
+    if (document.getElementById('collectionsWrap')) return;
+    var main = document.querySelector('main'); if (!main) return;
+    var wrap = document.createElement('div');
+    wrap.id = 'collectionsWrap';
+    wrap.className = 'collections-wrap';
+    var bar = document.getElementById('upgradeBar');
+    if (bar && bar.nextSibling) main.insertBefore(wrap, bar.nextSibling);
+    else if (bar) main.appendChild(wrap);
+    else main.insertBefore(wrap, main.firstChild);
+  }
+  function init() {
+    try { injectStyles(); } catch (e) {}
+    try { setupUpgradeBar(); } catch (e) {}
+    try { ensureCollectionsWrap(); } catch (e) {}
+    try { setupCollections(); } catch (e) {}
+    try { setupFooterCheatBtn(); } catch (e) {}
+    try { setupShortcutGuard(); } catch (e) {}
+    try { setupEco(); } catch (e) {}
+    try { polishCardActions(); } catch (e) {}
+    try { polishCollectionBtns(); } catch (e) {}
+    try { applyPins(); } catch (e) {}
+    // إعادة التزيين بعد كل رسم للبطاقات
+    var main = document.querySelector('main');
+    if (main && window.MutationObserver) {
+      var timer = null;
+      var obs = new MutationObserver(function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          try { polishCardActions(); } catch (e) {}
+          try { polishCollectionBtns(); } catch (e) {}
+          try { applyPins(); } catch (e) {}
+        }, 120);
+      });
+      obs.observe(main, { childList: true, subtree: true });
+    }
+    setTimeout(function () {
+      try { polishCardActions(); } catch (e) {}
+      try { polishCollectionBtns(); } catch (e) {}
+    }, 500);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+    </script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
