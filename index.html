@@ -2888,6 +2888,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           var cls = health.status === 'ok' ? 'ok' : (health.status === 'slow' ? 'slow' : (health.status === 'wait' ? 'wait' : 'bad'));
           var meta = health.status === 'ok' ? ('سليم • ' + health.ms + 'ms')
             : health.status === 'slow' ? ('بطيء • ' + health.ms + 'ms')
+            : health.status === 'blocked' ? ('محجوب برمجياً • ' + health.ms + 'ms')
             : health.status === 'wait' ? 'جارٍ الفحص…'
             : 'لا يستجيب';
           var want = '<span class="health-dot ' + cls + '"></span><span class="health-meta' + (cls === 'bad' ? ' bad' : cls === 'slow' ? ' slow' : '') + '">' + esc(meta) + '</span>';
@@ -2901,25 +2902,51 @@ Check your Browserslist config to be sure that your targets are set up correctly
   // ---------- 3) فحص الروابط عند الطلب ----------
   function getHealth() { var v = loadJSON(HEALTH_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
   function setHealth(id, val) { var h = getHealth(); h[id] = val; saveJSON(HEALTH_KEY, h); }
-  function checkUrl(url, timeoutMs) {
+  // طبقة 1: fetch مع no-cors — خفيفة لكنها تُرفض أحياناً (403/429 من حماية الموقع)
+  function fetchOnce(url, timeoutMs) {
     return new Promise(function (resolve) {
       var ctrl = ('AbortController' in window) ? new AbortController() : null;
       var t0 = Date.now(); var done = false;
       var timer = setTimeout(function () {
         if (done) return; done = true;
         if (ctrl) { try { ctrl.abort(); } catch (e) {} }
-        resolve({ status: 'bad', ms: timeoutMs });
+        resolve({ ok: false, ms: Date.now() - t0, timedOut: true });
       }, timeoutMs);
-      function finish(status) {
+      function finish(ok) {
         if (done) return; done = true;
         clearTimeout(timer);
-        resolve({ status: status, ms: Date.now() - t0 });
+        resolve({ ok: ok, ms: Date.now() - t0 });
       }
       try {
         fetch(url, { mode: 'no-cors', signal: ctrl ? ctrl.signal : undefined, credentials: 'omit', cache: 'no-store' })
-          .then(function () { finish((Date.now() - t0) > 4000 ? 'slow' : 'ok'); })
-          .catch(function () { finish('bad'); });
-      } catch (e) { finish('bad'); }
+          .then(function () { finish(true); })
+          .catch(function () { finish(false); });
+      } catch (e) { finish(false); }
+    });
+  }
+  // طبقة 2: تحميل صورة Favicon بحجم وهمي — لا تتأثر بحماية الصفحات، وتُثبت أن المضيف يردّ
+  function faviconProbe(url) {
+    return new Promise(function (resolve) {
+      var host = '';
+      try { host = new URL(url).hostname; } catch (e) {}
+      if (!host) { resolve(false); return; }
+      var img = new Image();
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 6000);
+      img.onload = function () { if (!done) { done = true; clearTimeout(timer); resolve(true); } };
+      img.onerror = function () { if (!done) { done = true; clearTimeout(timer); resolve(false); } };
+      img.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=16&_=' + Date.now();
+    });
+  }
+  function checkUrl(url, timeoutMs) {
+    var t0 = Date.now();
+    return fetchOnce(url, timeoutMs || 8000).then(function (r) {
+      if (r.ok) return { status: (Date.now() - t0) > 4000 ? 'slow' : 'ok', ms: Date.now() - t0 };
+      // رُفض الطلب الأول: قد يكون حجباً برمجياً (403) لا انقطاعاً — تحقق بطبقة ثانية
+      return faviconProbe(url).then(function (alive) {
+        var ms = Date.now() - t0;
+        return { status: alive ? 'blocked' : 'bad', ms: ms };
+      });
     });
   }
   var healthRunning = false;
@@ -2929,13 +2956,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
     if (!list.length) { showToastSafe('لا توجد منصات لفحصها'); return; }
     healthRunning = true;
     showToastSafe('بدء فحص ' + list.length + ' رابطاً…');
-    var queue = list.slice(); var bad = 0, slow = 0, idx = 0;
+    var queue = list.slice(); var bad = 0, slow = 0, blocked = 0, idx = 0;
     function next() {
       if (idx >= queue.length) {
         healthRunning = false;
         var parts = [];
         if (bad) parts.push(bad + ' لا يستجيب');
         if (slow) parts.push(slow + ' بطيء');
+        if (blocked) parts.push(blocked + ' محجوب برمجياً (يعمل عند فتحه)');
         showToastSafe(parts.length ? ('⚠ ' + parts.join('، ') + ' — راجع النقاط على البطاقات') : '✓ كل الروابط سليمة');
         return;
       }
@@ -2944,7 +2972,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       polishCardActions();
       checkUrl(p.url, 8000).then(function (r) {
         setHealth(p.id, r);
-        if (r.status === 'bad') bad++; else if (r.status === 'slow') slow++;
+        if (r.status === 'bad') bad++; else if (r.status === 'slow') slow++; else if (r.status === 'blocked') blocked++;
         polishCardActions();
         next();
       });
@@ -2952,6 +2980,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     next();
   }
 
+  
   // ---------- 2) المقارنة السريعة ----------
   var cmpModal = null;
   function cmpState() {
