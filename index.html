@@ -1824,6 +1824,597 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
 </script>
     <script>
+// ============================================================
+// تحسينات إضافية لبوابة جميل الشورى — تُحمَّل بعد enhancements.js
+// 1) شريط تقدم التمرير   2) حدود ملوّنة حسب القسم
+// 3) تجميعات فتح سريعة   4) وسوم حالة + تصفية حسب الوسم
+// 5) وضع التركيز البصري  6) تنقّل كامل بالكيبورد + شارات Alt
+// 7) شارة آخر زيارة لكل منصة
+// ============================================================
+(function () {
+  'use strict';
+
+  var LASTVISIT_KEY = 'jameel_lastvisit_v1';
+  var TAGMAP_KEY = 'jameel_tags_v1';
+  var CUSTOM_KEY = 'jameel_custom_platforms_v2';
+  var FAV_KEY = 'jameel_favorites_v1';
+  var STATS_KEY = 'jameel_alshoura_stats_v1';
+  var ALLOWED_TAGS = ['يومي', 'دراسة', 'ترفيه', 'عمل'];
+  var DEFAULT_TAGS = {
+    gemini: ['يومي', 'دراسة'], chatgpt: ['يومي', 'دراسة'], manus: ['يومي', 'عمل'],
+    claude: ['دراسة'], deepseek: ['دراسة', 'عمل'],
+    facebook: ['يومي'], instagram: ['ترفيه'], x: ['يومي'], threads: ['يومي'],
+    pinterest: ['ترفيه'], reddit: ['ترفيه'],
+    tiktok: ['ترفيه'], youtube: ['دراسة', 'ترفيه'], snapchat: ['ترفيه'], twitch: ['ترفيه'],
+    whatsapp: ['يومي', 'عمل'], telegram: ['يومي'], discord: ['عمل', 'ترفيه'], linkedin: ['عمل']
+  };
+  var activeTag = '';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function loadJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+    catch (e) { return fallback; }
+  }
+  function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  function showToastSafe(msg) { if (typeof window.showToast === 'function') window.showToast(msg); }
+  function basePlatforms() {
+    try { return (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : []; }
+    catch (e) { return []; }
+  }
+
+  // ---------- مزامنة المنصات المخصصة مع القائمة الأصلية (const array تُعدَّل بالداخل) ----------
+  var syncSig = '';
+  function customObjects() {
+    var list = loadJSON(CUSTOM_KEY, []);
+    if (!Array.isArray(list)) return [];
+    return list.map(function (p) {
+      return {
+        id: p.id, name: p.name, arName: p.arName || '', category: p.category || 'ai',
+        badge: p.badge || 'مخصص', url: p.url, description: p.description || '',
+        cardClass: p.cardClass || 'card-manus', iconBg: p.iconBg || 'bg-sky-500/15 text-sky-500',
+        svg: p.svg || '', custom: true, tags: Array.isArray(p.tags) ? p.tags : []
+      };
+    });
+  }
+  function syncPlatforms(forceRender) {
+    var base = basePlatforms();
+    if (!base.length && !loadJSON(CUSTOM_KEY, []).length) return;
+    for (var i = base.length - 1; i >= 0; i--) { if (base[i] && base[i].custom) base.splice(i, 1); }
+    var customs = customObjects();
+    customs.forEach(function (c) { base.push(c); });
+    var sig = customs.map(function (c) { return c.id + ':' + c.name + ':' + c.url; }).join('|') + '#' + base.length;
+    var changed = sig !== syncSig;
+    syncSig = sig;
+    if ((changed || forceRender) && typeof renderPlatforms === 'function') {
+      try { renderPlatforms(); } catch (e) {}
+    }
+  }
+  function effectivePlatforms() { return basePlatforms().slice(); }
+  function byIdMap() {
+    var m = {}; effectivePlatforms().forEach(function (p) { m[p.id] = p; }); return m;
+  }
+
+  // ---------- الوسوم ----------
+  function getTagMap() { var v = loadJSON(TAGMAP_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
+  function tagsFor(p) {
+    if (!p) return [];
+    var map = getTagMap();
+    if (Array.isArray(map[p.id])) return map[p.id].slice();
+    if (Array.isArray(p.tags) && p.tags.length) return p.tags.slice();
+    return (DEFAULT_TAGS[p.id] || []).slice();
+  }
+  function getFavs() { var v = loadJSON(FAV_KEY, []); return Array.isArray(v) ? v : []; }
+  function matchesTag(p) {
+    if (!activeTag) return true;
+    if (activeTag === '__fav') return getFavs().indexOf(p.id) !== -1;
+    return tagsFor(p).indexOf(activeTag) !== -1;
+  }
+
+  // ---------- آخر زيارة ----------
+  function getLastVisits() { var v = loadJSON(LASTVISIT_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
+  function markVisit(id) {
+    if (!id) return;
+    var m = getLastVisits(); m[id] = Date.now(); saveJSON(LASTVISIT_KEY, m);
+  }
+  function relativeAr(ts) {
+    var diff = Date.now() - ts;
+    if (diff < 0) diff = 0;
+    var mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'منذ قليل';
+    if (mins < 60) return mins === 1 ? 'منذ دقيقة' : 'منذ ' + mins + ' دقيقة';
+    var hours = Math.floor(mins / 60);
+    if (hours < 24) return hours === 1 ? 'منذ ساعة' : 'منذ ' + hours + ' ساعة';
+    var days = Math.floor(hours / 24);
+    if (days === 1) return 'أمس';
+    if (days < 30) return 'منذ ' + days + ' يوم';
+    try { return new Date(ts).toLocaleDateString('ar', { day: 'numeric', month: 'short', year: 'numeric' }); }
+    catch (e) { return new Date(ts).toLocaleDateString(); }
+  }
+
+  // ---------- الأنماط ----------
+  function injectStyles() {
+    if (document.getElementById('polishStyles')) return;
+    var st = document.createElement('style');
+    st.id = 'polishStyles';
+    st.textContent = [
+      /* 1) شريط تقدم التمرير */
+      "#scrollProgress{position:fixed;top:0;right:0;left:0;height:3px;z-index:200;background:linear-gradient(90deg,#38bdf8,#818cf8,#c084fc);transform:scaleX(0);transform-origin:right center;box-shadow:0 0 10px rgba(56,189,248,.55)}",
+      /* 2) حدود ملوّنة حسب القسم عند التحويم */
+      "#aiSection .platform-card:hover{border-color:rgba(139,92,246,.55)!important;box-shadow:0 18px 36px -12px rgba(139,92,246,.45)!important}",
+      "#socialSection .platform-card:hover{border-color:rgba(59,130,246,.55)!important;box-shadow:0 18px 36px -12px rgba(59,130,246,.45)!important}",
+      "#videoSection .platform-card:hover{border-color:rgba(244,63,94,.5)!important;box-shadow:0 18px 36px -12px rgba(244,63,94,.45)!important}",
+      "#messagingSection .platform-card:hover{border-color:rgba(16,185,129,.5)!important;box-shadow:0 18px 36px -12px rgba(16,185,129,.42)!important}",
+      /* 4) وسوم البطاقة وشريط تصفية الوسوم */
+      ".card-extra{display:flex;flex-direction:column;gap:6px;margin-top:10px}",
+      ".micro-tags{display:flex;flex-wrap:wrap;gap:6px}",
+      ".micro-tag{font-size:10px;font-weight:800;padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.14);color:#0284c7;border:1px solid rgba(56,189,248,.35)}",
+      ".dark .micro-tag{color:#7dd3fc}",
+      ".micro-tag.fav-tag{background:rgba(245,158,11,.15);color:#b45309;border-color:rgba(245,158,11,.4)}",
+      ".dark .micro-tag.fav-tag{color:#fbbf24}",
+      ".last-visit{font-size:11px;font-weight:700;color:#94a3b8}",
+      ".tag-filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}",
+      ".tag-filter-bar .tf-label{font-size:12px;font-weight:800;color:#64748b}",
+      ".dark .tag-filter-bar .tf-label{color:#94a3b8}",
+      ".tag-chip{padding:5px 13px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,255,255,.8);border:1px solid #e2e8f0;color:#475569;cursor:pointer;transition:all .2s}",
+      ".dark .tag-chip{background:rgba(30,41,59,.8);border-color:#334155;color:#cbd5e1}",
+      ".tag-chip:hover{transform:scale(1.05)}",
+      ".tag-chip.active{background:linear-gradient(120deg,#0ea5e9,#6366f1);color:#fff;border-color:transparent}",
+      /* 3) شريط التجميعات */
+      ".workspace-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.7);border:1px solid #e2e8f0;border-radius:20px;padding:10px 14px;backdrop-filter:blur(10px);margin-bottom:24px}",
+      ".dark .workspace-bar{background:rgba(15,23,42,.6);border-color:#1e293b}",
+      ".workspace-bar .ws-title{font-size:13px;font-weight:800;color:#475569}",
+      ".dark .workspace-bar .ws-title{color:#cbd5e1}",
+      ".ws-btn{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid rgba(56,189,248,.4);background:rgba(56,189,248,.12);color:#0369a1;cursor:pointer;transition:all .2s}",
+      ".dark .ws-btn{color:#7dd3fc}",
+      ".ws-btn:hover{transform:translateY(-1px) scale(1.03);background:rgba(56,189,248,.22)}",
+      ".ws-btn:active{transform:scale(.97)}",
+      ".ws-link{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border-radius:14px;border:1px solid #e2e8f0;background:rgba(241,245,249,.8);color:#1e293b;font-weight:700;font-size:14px;text-decoration:none}",
+      ".dark .ws-link{background:rgba(30,41,59,.7);border-color:#334155;color:#e2e8f0}",
+      ".ws-link:hover{border-color:#38bdf8}",
+      /* 5) وضع التركيز البصري */
+      "body.minimal-mode footer,body.minimal-mode #focusPanel,body.minimal-mode #statsBars,body.minimal-mode #topSection,body.minimal-mode #workspaceBar,body.minimal-mode .sponsor-bar{display:none!important}",
+      "body.minimal-mode .platform-badge,body.minimal-mode [id$='CountBadge']{display:none!important}",
+      ".minimal-hide{display:none!important}",
+      ".minimal-btn.active{background:#7c3aed!important;color:#fff!important;border-color:transparent!important}",
+      /* 6) تنقّل الكيبورد وشارات Alt */
+      ".platform-card:focus-visible,.bento-card:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}",
+      ".alt-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:6;width:22px;height:22px;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:900;display:none;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(2,132,199,.45);pointer-events:none}",
+      "body.alt-down .alt-badge{display:inline-flex}",
+      "body.alt-down .platform-card{outline:2px dashed rgba(56,189,248,.5);outline-offset:2px}"
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  // ---------- 1) شريط تقدم التمرير ----------
+  var progressEl = null, progressRaf = 0;
+  function updateProgress() {
+    if (!progressEl) return;
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    progressEl.style.transform = 'scaleX(' + p + ')';
+  }
+  function setupProgressBar() {
+    if (document.getElementById('scrollProgress')) { progressEl = document.getElementById('scrollProgress'); return; }
+    progressEl = document.createElement('div');
+    progressEl.id = 'scrollProgress';
+    progressEl.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(progressEl);
+    window.addEventListener('scroll', function () {
+      if (progressRaf) return;
+      progressRaf = requestAnimationFrame(function () { progressRaf = 0; updateProgress(); });
+    }, { passive: true });
+    window.addEventListener('resize', updateProgress);
+    updateProgress();
+  }
+
+  // ---------- 4) شريط تصفية الوسوم ----------
+  function setupTagBar() {
+    if (document.getElementById('tagFilterBar')) return;
+    var header = document.querySelector('header');
+    if (!header) return;
+    var bar = document.createElement('div');
+    bar.id = 'tagFilterBar';
+    bar.className = 'tag-filter-bar';
+    var tags = ['', 'يومي', 'دراسة', 'ترفيه', 'عمل', '__fav'];
+    var labels = { '': 'كل الوسوم', '__fav': '★ المفضلة' };
+    bar.innerHTML = '<span class="tf-label">الوسوم:</span>' + tags.map(function (t) {
+      return '<button type="button" class="tag-chip' + (t === activeTag ? ' active' : '') + '" data-tag="' + esc(t) + '">' + esc(labels[t] || t) + '</button>';
+    }).join('');
+    header.appendChild(bar);
+    bar.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.tag-chip') : null;
+      if (!btn) return;
+      activeTag = btn.getAttribute('data-tag') || '';
+      bar.querySelectorAll('.tag-chip').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      applyTagFilter();
+      if (typeof window.showToast === 'function' && activeTag) {
+        window.showToast('تصفية حسب وسم: ' + (activeTag === '__fav' ? 'المفضلة' : activeTag));
+      }
+    });
+  }
+  function applyTagFilter() {
+    var byId = byIdMap();
+    var visibleCards = 0;
+    document.querySelectorAll('.platform-card').forEach(function (card) {
+      var p = byId[card.getAttribute('data-id')];
+      var show = !activeTag || (p && matchesTag(p));
+      card.style.display = show ? '' : 'none';
+      if (show) visibleCards++;
+    });
+    // إخفاء الأقسام الفارغة وإظهار رسالة عدم النتائج عند الحاجة
+    ['aiSection', 'socialSection', 'videoSection', 'messagingSection'].forEach(function (sid) {
+      var sec = document.getElementById(sid);
+      if (!sec) return;
+      var any = sec.querySelector('.platform-card:not([style*="display: none"])');
+      // تحقق موثوق عبر الفحص اليدوي
+      var vis = 0;
+      sec.querySelectorAll('.platform-card').forEach(function (c) { if (c.style.display !== 'none') vis++; });
+      sec.classList.toggle('hidden', vis === 0);
+    });
+    var noRes = document.getElementById('noResults');
+    if (noRes) noRes.classList.toggle('hidden', visibleCards !== 0);
+  }
+
+  // ---------- 3) تجميعات فتح سريعة ----------
+  var wsModal = null;
+  function groupPlatforms(kind) {
+    var all = effectivePlatforms();
+    if (kind === 'ai') return all.filter(function (p) { return p.category === 'ai'; });
+    if (kind === 'study') {
+      var s = all.filter(function (p) { return tagsFor(p).indexOf('دراسة') !== -1; });
+      return s.length ? s : all.filter(function (p) { return ['gemini', 'claude', 'deepseek', 'youtube'].indexOf(p.id) !== -1; });
+    }
+    if (kind === 'daily') {
+      var favs = getFavs();
+      var d = all.filter(function (p) { return tagsFor(p).indexOf('يومي') !== -1 || favs.indexOf(p.id) !== -1; });
+      return d.length ? d : all.slice(0, 4);
+    }
+    if (kind === 'video') return all.filter(function (p) { return p.category === 'video'; });
+    return [];
+  }
+  function recordOpen(p) {
+    markVisit(p.id);
+    if (typeof recordClick === 'function') { try { recordClick(p.id); } catch (e) {} }
+  }
+  function buildWorkspaceModal() {
+    if (wsModal) return wsModal;
+    wsModal = document.createElement('div');
+    wsModal.id = 'workspaceModal';
+    wsModal.className = 'modal-overlay hidden';
+    wsModal.innerHTML =
+      '<div class="modal-box" role="dialog" aria-modal="true">' +
+        '<div class="flex items-center justify-between mb-2">' +
+          '<h3 id="wsTitle" class="text-lg font-extrabold text-slate-800 dark:text-white">مجموعة سريعة</h3>' +
+          '<button type="button" id="wsClose" class="mini-btn" aria-label="إغلاق">✕</button>' +
+        '</div>' +
+        '<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-4">المتصفح حظر بعض النوافذ المنبثقة — افتح كل منصة من هنا بضغطة واحدة:</p>' +
+        '<div id="wsList" class="flex flex-col gap-2"></div>' +
+      '</div>';
+    document.body.appendChild(wsModal);
+    wsModal.addEventListener('click', function (e) { if (e.target === wsModal) wsModal.classList.add('hidden'); });
+    var closeBtn = wsModal.querySelector('#wsClose');
+    if (closeBtn) closeBtn.addEventListener('click', function () { wsModal.classList.add('hidden'); });
+    return wsModal;
+  }
+  function showWorkspaceModal(title, list) {
+    buildWorkspaceModal();
+    var t = document.getElementById('wsTitle');
+    if (t) t.textContent = title;
+    var box = document.getElementById('wsList');
+    if (box) {
+      box.innerHTML = list.map(function (p) {
+        return '<a class="ws-link" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" data-id="' + esc(p.id) + '">' +
+          '<span>' + esc(p.name) + (p.arName ? ' <span class="text-slate-400 text-xs">(' + esc(p.arName) + ')</span>' : '') + '</span>' +
+          '<span class="text-xs font-bold text-sky-500">فتح ↗</span></a>';
+      }).join('');
+      box.querySelectorAll('.ws-link').forEach(function (a) {
+        a.addEventListener('click', function () {
+          var byId = byIdMap(); var p = byId[a.getAttribute('data-id')];
+          if (p) recordOpen(p);
+        });
+      });
+    }
+    wsModal.classList.remove('hidden');
+  }
+  function launchGroup(kind, title) {
+    var list = groupPlatforms(kind);
+    if (!list.length) { showToastSafe('لا توجد منصات في هذه المجموعة بعد'); return; }
+    var opened = 0;
+    list.forEach(function (p) {
+      var w = null;
+      try { w = window.open(p.url, '_blank', 'noopener'); } catch (e) { w = null; }
+      if (w) { opened++; recordOpen(p); }
+    });
+    if (opened === 0) {
+      showToastSafe('⚠ حظر المتصفح النوافذ المنبثقة — اختر المنصات من النافذة التالية');
+      showWorkspaceModal(title, list);
+    } else if (opened < list.length) {
+      showToastSafe('⚠ فُتح ' + opened + ' من ' + list.length + ' — الباقي في النافذة التالية');
+      showWorkspaceModal(title, list);
+    } else {
+      showToastSafe('فُتحت مجموعة «' + title + '» (' + opened + ' منصات) ✓');
+    }
+    setTimeout(function () { polishCards(); }, 300);
+  }
+  function setupWorkspaceBar() {
+    if (document.getElementById('workspaceBar')) return;
+    var main = document.querySelector('main');
+    if (!main) return;
+    var bar = document.createElement('div');
+    bar.id = 'workspaceBar';
+    bar.className = 'workspace-bar';
+    bar.innerHTML =
+      '<span class="ws-title">🚀 فتح سريع:</span>' +
+      '<button type="button" class="ws-btn" data-group="ai" data-title="أدوات الذكاء الاصطناعي">فتح أدوات الذكاء الاصطناعي</button>' +
+      '<button type="button" class="ws-btn" data-group="study" data-title="جلسة الدراسة">جلسة الدراسة</button>' +
+      '<button type="button" class="ws-btn" data-group="daily" data-title="منصاتي اليومية">منصاتي اليومية</button>' +
+      '<button type="button" class="ws-btn" data-group="video" data-title="جلسة الترفيه والفيديو">جلسة الترفيه والفيديو</button>';
+    var anchor = document.getElementById('topSection') || document.getElementById('aiSection') || main.firstChild;
+    if (anchor && anchor.parentElement === main) main.insertBefore(bar, anchor);
+    else main.insertBefore(bar, main.firstChild);
+    bar.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.ws-btn') : null;
+      if (!btn) return;
+      launchGroup(btn.getAttribute('data-group'), btn.getAttribute('data-title') || 'مجموعة');
+    });
+  }
+
+  // ---------- 5) وضع التركيز البصري ----------
+  var minimalOn = false;
+  function statsOuterCard() {
+    var u = document.getElementById('usageSummary');
+    if (!u) return null;
+    var inner = u.parentElement;
+    return inner && inner.parentElement ? inner.parentElement : inner;
+  }
+  function setMinimal(on) {
+    minimalOn = on;
+    document.body.classList.toggle('minimal-mode', on);
+    var card = statsOuterCard();
+    if (card) card.classList.toggle('minimal-hide', on);
+    var btn = document.getElementById('minimalBtn');
+    if (btn) { btn.classList.toggle('active', on); btn.textContent = on ? 'إنهاء التركيز' : 'وضع التركيز'; }
+    showToastSafe(on ? 'وضع التركيز البصري مفعّل — بحث ومنصات فقط' : 'أُوقف وضع التركيز');
+  }
+  function setupMinimal() {
+    // شارة الرعاية
+    var first = document.body.firstElementChild;
+    if (first && first.tagName === 'DIV') first.classList.add('sponsor-bar');
+    // إخفاء شارات البطاقات عبر كلاس
+    document.querySelectorAll('.platform-card').forEach(function (c) { tagBadgeSpan(c); });
+    if (document.getElementById('minimalBtn')) return;
+    var themeBtn = document.getElementById('themeToggle');
+    var host = themeBtn && themeBtn.parentElement;
+    if (!host) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'minimalBtn';
+    btn.className = 'action-btn minimal-btn';
+    btn.textContent = 'وضع التركيز';
+    btn.title = 'إخفاء التذييل والإحصائيات والشارات مؤقتاً (Alt+M)';
+    btn.addEventListener('click', function () { setMinimal(!minimalOn); });
+    host.insertBefore(btn, themeBtn);
+  }
+  function tagBadgeSpan(card) {
+    if (card.querySelector('.platform-badge')) return;
+    // شارة المنصة هي الـ span داخل صف الأيقونة العلوي
+    var iconBox = card.querySelector('.w-14');
+    var row = iconBox && iconBox.parentElement;
+    if (!row) return;
+    var spans = row.querySelectorAll('span');
+    if (spans.length) spans[spans.length - 1].classList.add('platform-badge');
+  }
+
+  // ---------- 6) تنقّل الكيبورد ----------
+  function visibleCards() {
+    return Array.prototype.slice.call(document.querySelectorAll('.platform-card')).filter(function (c) {
+      if (c.style.display === 'none') return false;
+      var sec = c.closest('section');
+      if (sec && sec.classList.contains('hidden')) return false;
+      return true;
+    });
+  }
+  function gridColumns(cards) {
+    if (cards.length < 2) return 1;
+    var top0 = cards[0].offsetTop, n = 0;
+    for (var i = 0; i < cards.length && cards[i].offsetTop === top0; i++) n++;
+    return Math.max(1, n);
+  }
+  function isTypingTarget(t) {
+    if (!t) return false;
+    var tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
+  }
+  function setupKeyboard() {
+    document.addEventListener('keydown', function (e) {
+      // شارات Alt عند الضغط المطوّل
+      if (e.key === 'Alt') { document.body.classList.add('alt-down'); return; }
+      // Alt + رقم (إنجليزي أو عربي) يفتح البطاقة رقم N
+      if (e.altKey && /^[1-9]$/.test(e.key)) {
+        var cards = visibleCards(); var c = cards[Number(e.key) - 1];
+        if (c) { e.preventDefault(); c.focus(); c.click(); }
+        return;
+      }
+      var arabicDigits = { '١': 1, '٢': 2, '٣': 3, '٤': 4, '٥': 5, '٦': 6, '٧': 7, '٨': 8, '٩': 9 };
+      if (e.altKey && arabicDigits[e.key]) {
+        var cards2 = visibleCards(); var c2 = cards2[arabicDigits[e.key] - 1];
+        if (c2) { e.preventDefault(); c2.focus(); c2.click(); }
+        return;
+      }
+      // Alt+M وضع التركيز
+      if (e.altKey && (e.key.toLowerCase() === 'm' || e.key === 'ؤ')) { e.preventDefault(); setMinimal(!minimalOn); return; }
+      // '/' للبحث
+      if (e.key === '/' && !isTypingTarget(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        var s = document.getElementById('searchInput');
+        if (s) { e.preventDefault(); s.focus(); s.select(); }
+        return;
+      }
+      // أسهم بين البطاقات (عند تركيز بطاقة)
+      var active = document.activeElement;
+      if (!active || !active.classList || !active.classList.contains('platform-card')) return;
+      if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) === -1) return;
+      var list = visibleCards();
+      var idx = list.indexOf(active);
+      if (idx === -1) return;
+      var cols = gridColumns(list);
+      var target = null;
+      if (e.key === 'ArrowDown') target = list[Math.min(idx + cols, list.length - 1)];
+      else if (e.key === 'ArrowUp') target = list[Math.max(idx - cols, 0)];
+      else if (e.key === 'ArrowLeft') target = list[Math.min(idx + 1, list.length - 1)]; // RTL: اليسار = التالي
+      else if (e.key === 'ArrowRight') target = list[Math.max(idx - 1, 0)];
+      if (target && target !== active) { e.preventDefault(); target.focus(); }
+    });
+    document.addEventListener('keyup', function (e) {
+      if (e.key === 'Alt') document.body.classList.remove('alt-down');
+    });
+    window.addEventListener('blur', function () { document.body.classList.remove('alt-down'); });
+    // Enter في البحث يفتح أول نتيجة
+    var input = document.getElementById('searchInput');
+    if (input) {
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          var cards = visibleCards();
+          if (cards.length) { e.preventDefault(); cards[0].focus(); cards[0].click(); }
+        }
+      });
+    }
+  }
+
+  // ---------- تعزيز البطاقات: وسوم + آخر زيارة + شارة Alt + زر وسم ----------
+  function polishCards() {
+    var byId = byIdMap();
+    var favs = getFavs();
+    var visits = getLastVisits();
+    var cards = visibleCards();
+    document.querySelectorAll('.platform-card').forEach(function (card) {
+      var id = card.getAttribute('data-id');
+      var p = byId[id];
+      if (!p) return;
+      tagBadgeSpan(card);
+
+      // زر الوسم داخل شريط الإجراءات (يُضاف بعد إنشاء features له)
+      var actions = card.querySelector('.card-actions');
+      if (actions && !actions.querySelector('.tag-edit-btn')) {
+        var tb = document.createElement('button');
+        tb.type = 'button'; tb.className = 'mini-btn tag-edit-btn'; tb.textContent = '🏷';
+        tb.title = 'تعيين وسم سريع'; tb.setAttribute('aria-label', 'تعيين وسم');
+        tb.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var cur = tagsFor(p)[0] || '';
+          var val = prompt('وسم المنصة (يومي، دراسة، ترفيه، عمل) — اتركه فارغاً للإزالة:', cur);
+          if (val === null) return;
+          val = val.trim();
+          var map = getTagMap();
+          if (!val) delete map[id];
+          else if (ALLOWED_TAGS.indexOf(val) !== -1) map[id] = [val];
+          else { showToastSafe('وسم غير معروف — اختر: ' + ALLOWED_TAGS.join('، ')); return; }
+          saveJSON(TAGMAP_KEY, map);
+          showToastSafe(val ? 'حُفظ الوسم: ' + val : 'أُزيل الوسم');
+          card.removeAttribute('data-tagskey');
+          polishCards(); applyTagFilter();
+        });
+        actions.appendChild(tb);
+      }
+
+      // حاوية إضافية: وسوم + آخر زيارة
+      var extra = card.querySelector('.card-extra');
+      if (!extra) {
+        extra = document.createElement('div');
+        extra.className = 'card-extra';
+        extra.innerHTML = '<div class="micro-tags"></div><span class="last-visit"></span>';
+        var foot = card.lastElementChild;
+        if (foot && card.children.length > 1) card.insertBefore(extra, foot);
+        else card.appendChild(extra);
+      }
+      // شارة رقم الاختصار
+      var badge = card.querySelector('.alt-badge');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'alt-badge';
+        card.appendChild(badge);
+      }
+      var vi = cards.indexOf(card);
+      var badgeText = (vi >= 0 && vi < 9) ? String(vi + 1) : '';
+      if (badge.textContent !== badgeText) badge.textContent = badgeText;
+
+      // الوسوم (تُبنى فقط عند تغيّرها)
+      var tags = tagsFor(p);
+      var key = tags.join(',') + (favs.indexOf(id) !== -1 ? '|fav' : '');
+      if (card.getAttribute('data-tagskey') !== key) {
+        card.setAttribute('data-tagskey', key);
+        var chips = tags.slice(0, 2).map(function (t) { return '<span class="micro-tag">' + esc(t) + '</span>'; }).join('');
+        if (favs.indexOf(id) !== -1) chips += '<span class="micro-tag fav-tag">★ مفضلة</span>';
+        var tagBox = extra.querySelector('.micro-tags');
+        if (tagBox) tagBox.innerHTML = chips;
+      }
+      // آخر زيارة
+      var lv = extra.querySelector('.last-visit');
+      if (lv) {
+        var txt = visits[id] ? ('آخر زيارة: ' + relativeAr(Number(visits[id]))) : '';
+        if (lv.textContent !== txt) lv.textContent = txt;
+      }
+    });
+  }
+
+  // ---------- تسجيل آخر زيارة عند النقر ----------
+  function setupVisitTracking() {
+    document.addEventListener('click', function (e) {
+      var card = e.target.closest ? e.target.closest('.platform-card,.bento-card') : null;
+      if (card) {
+        markVisit(card.getAttribute('data-id'));
+        setTimeout(polishCards, 150);
+      }
+    }, true);
+    var reset = document.getElementById('resetStatsBtn');
+    if (reset) reset.addEventListener('click', function () {
+      setTimeout(function () { polishCards(); }, 120);
+    });
+  }
+
+  // ---------- مراقب التغيّرات (يعيد التزيين بعد كل رسم) ----------
+  function setupObserver() {
+    var main = document.querySelector('main');
+    if (!main || !window.MutationObserver) return;
+    var timer = null;
+    var obs = new MutationObserver(function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        try { syncPlatforms(false); } catch (e) {}
+        try { polishCards(); } catch (e) {}
+        try { applyTagFilter(); } catch (e) {}
+      }, 110);
+    });
+    obs.observe(main, { childList: true, subtree: true });
+  }
+
+  function init() {
+    try { injectStyles(); } catch (e) {}
+    try { syncPlatforms(true); } catch (e) {}
+    try { setupProgressBar(); } catch (e) {}
+    try { setupTagBar(); } catch (e) {}
+    try { setupWorkspaceBar(); } catch (e) {}
+    try { setupMinimal(); } catch (e) {}
+    try { setupKeyboard(); } catch (e) {}
+    try { setupVisitTracking(); } catch (e) {}
+    try { polishCards(); } catch (e) {}
+    try { applyTagFilter(); } catch (e) {}
+    try { setupObserver(); } catch (e) {}
+    setTimeout(function () {
+      try { polishCards(); } catch (e) {}
+      try { updateProgress(); } catch (e) {}
+    }, 450);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+    <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('./sw.js').catch(function () {});
