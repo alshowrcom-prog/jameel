@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090d16">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./icon-180.png">
     <title>جميل الشورى | بوابة الذكاء الاصطناعي والتواصل الاجتماعي</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
     <!-- خط Cairo ومكتبة Tailwind مستضافتان محلياً داخل الموقع -->
@@ -832,6 +835,655 @@ Check your Browserslist config to be sure that your targets are set up correctly
         updateUsageSummary();
         updateClock();
         setInterval(updateClock, 1000);
+    </script>
+<script>
+// ============================================================
+// ميزات بوابة جميل الشورى — تُحمَّل بعد سكربت الصفحة الرئيسي
+// ============================================================
+(function () {
+  'use strict';
+
+  var CUSTOM_KEY = 'jameel_custom_platforms_v2';
+  var FAV_KEY = 'jameel_favorites_v1';
+  var NOTE_KEY = 'jameel_notes_v1';
+  var BACKUP_APP = 'jameel-alshoura-portal';
+
+  function loadJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+    catch (e) { return fallback; }
+  }
+  function saveJSON(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { showToast('مساحة التخزين المحلية ممتلئة'); }
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function normUrl(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u;
+  }
+  function faviconUrl(url) {
+    try { return 'https://www.google.com/s2/favicons?domain=' + new URL(url).hostname + '&sz=64'; }
+    catch (e) { return ''; }
+  }
+  function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+
+  // ---------- Toast ----------
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    requestAnimationFrame(function () { t.classList.add('show'); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      t.classList.remove('show');
+      setTimeout(function () { t.classList.add('hidden'); }, 320);
+    }, 2300);
+  }
+  window.showToast = showToast;
+
+  // ---------- المنصات المخصصة ----------
+  function getCustom() { var v = loadJSON(CUSTOM_KEY, []); return Array.isArray(v) ? v : []; }
+  function saveCustom(list) { saveJSON(CUSTOM_KEY, list); }
+
+  function mergePlatforms() {
+    var base = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
+    var custom = getCustom().map(function (p) {
+      return {
+        id: p.id, name: p.name, arName: p.arName || '', category: p.category || 'ai',
+        badge: p.badge || 'مخصص', url: p.url, description: p.description || '',
+        cardClass: p.cardClass || 'card-manus', iconBg: p.iconBg || 'bg-sky-500/15 text-sky-500',
+        svg: p.svg || '', custom: true
+      };
+    });
+    var merged = base.concat(custom);
+    // استبدل القائمة العالمية حتى تعمل الدوال الأصلية (البحث/الفلتر/العداد) على المدمج
+    try { window.platforms = merged; } catch (e) {}
+    return merged;
+  }
+
+  function refreshAll() {
+    mergePlatforms();
+    enhanceCards();
+    if (typeof renderPlatforms === 'function') renderPlatforms();
+    enhanceCards();
+    renderStats();
+  }
+
+  // ---------- المفضلة ----------
+  function getFavs() { var v = loadJSON(FAV_KEY, []); return Array.isArray(v) ? v : []; }
+  function isFav(id) { return getFavs().indexOf(id) !== -1; }
+  function toggleFav(id) {
+    var favs = getFavs();
+    var i = favs.indexOf(id);
+    if (i === -1) { favs.push(id); showToast('أُضيفت إلى المفضلة ★'); }
+    else { favs.splice(i, 1); showToast('أُزيلت من المفضلة'); }
+    saveJSON(FAV_KEY, favs);
+    refreshAll();
+  }
+
+  // ---------- تعزيز البطاقات: أيقونة الموقع + نسخ + مفضلة + تعديل/حذف للمخصص ----------
+  function enhanceCards() {
+    var all = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
+    var byId = {};
+    all.forEach(function (p) { byId[p.id] = p; });
+    document.querySelectorAll('.platform-card').forEach(function (card) {
+      var id = card.getAttribute('data-id');
+      var p = byId[id];
+      if (!p) return;
+
+      // أيقونة الموقع (favicon) بجانب الأيقونة المرسومة
+      if (!card.querySelector('.fav-img')) {
+        var fu = faviconUrl(p.url);
+        if (fu) {
+          var img = document.createElement('img');
+          img.className = 'fav-img';
+          img.src = fu; img.alt = ''; img.width = 20; img.height = 20; img.loading = 'lazy';
+          img.onerror = function () { img.remove(); };
+          var titleEl = card.querySelector('h3');
+          if (titleEl) titleEl.insertBefore(img, titleEl.firstChild);
+        }
+      }
+
+      // شريط إجراءات صغير أعلى البطاقة
+      if (!card.querySelector('.card-actions')) {
+        var bar = document.createElement('div');
+        bar.className = 'card-actions';
+        bar.innerHTML =
+          '<button type="button" class="mini-btn fav-btn" title="المفضلة" aria-label="المفضلة">' + (isFav(id) ? '★' : '☆') + '</button>' +
+          '<button type="button" class="mini-btn copy-btn" title="نسخ الرابط" aria-label="نسخ الرابط">⧉</button>' +
+          (p.custom ? '<button type="button" class="mini-btn edit-btn" title="تعديل" aria-label="تعديل">✎</button>' +
+                      '<button type="button" class="mini-btn del-btn" title="حذف" aria-label="حذف">🗑</button>' : '');
+        card.appendChild(bar);
+
+        bar.querySelector('.fav-btn').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleFav(id); });
+        bar.querySelector('.copy-btn').addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          copyText(p.url).then(function () { showToast('تم نسخ الرابط ✓'); });
+        });
+        var ed = bar.querySelector('.edit-btn');
+        if (ed) ed.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPlatformModal(p); });
+        var del = bar.querySelector('.del-btn');
+        if (del) del.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          if (confirm('حذف منصة «' + p.name + '» نهائياً؟')) {
+            saveCustom(getCustom().filter(function (x) { return x.id !== id; }));
+            showToast('حُذفت المنصة');
+            refreshAll();
+          }
+        });
+      } else {
+        var fb = bar.querySelector('.fav-btn');
+        if (fb) fb.textContent = isFav(id) ? '★' : '☆';
+      }
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { return fallbackCopy(text); });
+    }
+    return fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    return new Promise(function (resolve) {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove(); resolve();
+    });
+  }
+
+  // ---------- نافذة إضافة / تعديل منصة ----------
+  var modal = null, editingId = null;
+  function buildModal() {
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'platformModal';
+    modal.className = 'modal-overlay hidden';
+    modal.innerHTML =
+      '<div class="modal-box" role="dialog" aria-modal="true">' +
+        '<div class="flex items-center justify-between mb-4">' +
+          '<h3 id="pmTitle" class="text-lg font-extrabold text-slate-800 dark:text-white">منصة جديدة</h3>' +
+          '<button type="button" id="pmClose" class="mini-btn" aria-label="إغلاق">✕</button>' +
+        '</div>' +
+        '<form id="pmForm" class="space-y-3">' +
+          '<label class="pm-label">اسم المنصة (مطلوب)<input id="pmName" required class="pm-input" placeholder="مثال: Wikipedia"></label>' +
+          '<label class="pm-label">الاسم بالعربية<input id="pmAr" class="pm-input" placeholder="مثال: ويكيبيديا"></label>' +
+          '<label class="pm-label">الرابط (مطلوب)<input id="pmUrl" required dir="ltr" class="pm-input text-left" placeholder="https://example.com"></label>' +
+          '<label class="pm-label">التصنيف<select id="pmCat" class="pm-input">' +
+            '<option value="ai">الذكاء الاصطناعي</option><option value="social">التواصل الاجتماعي</option>' +
+            '<option value="video">الفيديو والترفيه</option><option value="messaging">المراسلة والعمل</option>' +
+          '</select></label>' +
+          '<label class="pm-label">وصف قصير<textarea id="pmDesc" rows="2" class="pm-input" placeholder="وصف مختصر للمنصة"></label>' +
+          '<div class="flex gap-2 pt-1">' +
+            '<button type="submit" class="pm-primary">حفظ المنصة</button>' +
+            '<button type="button" id="pmCancel" class="pm-ghost">إلغاء</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+    document.getElementById('pmClose').addEventListener('click', closeModal);
+    document.getElementById('pmCancel').addEventListener('click', closeModal);
+    document.getElementById('pmForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = document.getElementById('pmName').value.trim();
+      var url = normUrl(document.getElementById('pmUrl').value);
+      if (!name || !url) { showToast('املأ الاسم والرابط أولاً'); return; }
+      var cat = document.getElementById('pmCat').value;
+      var item = {
+        id: editingId || ('custom_' + Date.now().toString(36)),
+        name: name,
+        arName: document.getElementById('pmAr').value.trim(),
+        category: cat,
+        badge: 'مخصص',
+        url: url,
+        description: document.getElementById('pmDesc').value.trim(),
+        cardClass: 'card-manus', iconBg: 'bg-sky-500/15 text-sky-500', svg: ''
+      };
+      var list = getCustom();
+      if (editingId) {
+        list = list.map(function (x) { return x.id === editingId ? item : x; });
+        showToast('تم تحديث المنصة ✓');
+      } else { list.push(item); showToast('أُضيفت المنصة ✓'); }
+      saveCustom(list);
+      closeModal();
+      refreshAll();
+    });
+    return modal;
+  }
+  function openPlatformModal(p) {
+    buildModal();
+    editingId = p ? p.id : null;
+    document.getElementById('pmTitle').textContent = p ? 'تعديل المنصة' : 'إضافة منصة جديدة';
+    document.getElementById('pmName').value = p ? p.name : '';
+    document.getElementById('pmAr').value = p ? (p.arName || '') : '';
+    document.getElementById('pmUrl').value = p ? p.url : '';
+    document.getElementById('pmCat').value = p ? p.category : 'ai';
+    document.getElementById('pmDesc').value = p ? (p.description || '') : '';
+    modal.classList.remove('hidden');
+    setTimeout(function () { document.getElementById('pmName').focus(); }, 50);
+  }
+  function closeModal() { if (modal) modal.classList.add('hidden'); editingId = null; }
+  window.openPlatformModal = openPlatformModal;
+
+  // ---------- التصدير / الاستيراد ----------
+  function collectBackup() {
+    return {
+      app: BACKUP_APP, version: 2, exportedAt: new Date().toISOString(),
+      customPlatforms: getCustom(),
+      favorites: getFavs(),
+      stats: (typeof getStats === 'function') ? getStats() : {},
+      notes: localStorage.getItem(NOTE_KEY) || '',
+      theme: localStorage.getItem('jameel_theme') || 'dark'
+    };
+  }
+  function exportBackup() {
+    var data = collectBackup();
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'jameel-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    showToast('تم تصدير النسخة الاحتياطية ✓');
+  }
+  function importBackup(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result || ''));
+        if (!data || data.app !== BACKUP_APP) throw new Error('bad file');
+        if (Array.isArray(data.customPlatforms)) saveCustom(data.customPlatforms);
+        if (Array.isArray(data.favorites)) saveJSON(FAV_KEY, data.favorites);
+        if (data.stats && typeof data.stats === 'object') localStorage.setItem('jameel_alshoura_stats_v1', JSON.stringify(data.stats));
+        if (typeof data.notes === 'string') localStorage.setItem(NOTE_KEY, data.notes);
+        if (data.theme) localStorage.setItem('jameel_theme', data.theme === 'light' ? 'light' : 'dark');
+        showToast('تمت استعادة النسخة الاحتياطية ✓');
+        location.reload();
+      } catch (e) { showToast('ملف نسخة احتياطية غير صالح'); }
+    };
+    reader.readAsText(file);
+  }
+  window.exportBackup = exportBackup;
+
+  // ---------- لوحة الإحصائيات البصرية ----------
+  var CAT_LABELS = { ai: 'الذكاء الاصطناعي', social: 'التواصل الاجتماعي', video: 'الفيديو والترفيه', messaging: 'المراسلة والعمل' };
+  var CAT_COLORS = { ai: '#38bdf8', social: '#f472b6', video: '#fb7185', messaging: '#34d399' };
+  function renderStats() {
+    var wrap = document.getElementById('statsBars');
+    if (!wrap) return;
+    var stats = (typeof getStats === 'function') ? getStats() : {};
+    var all = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
+    var byId = {}; all.forEach(function (p) { byId[p.id] = p; });
+    var sums = { ai: 0, social: 0, video: 0, messaging: 0 };
+    var total = 0;
+    Object.keys(stats).forEach(function (id) {
+      var p = byId[id]; if (!p) return;
+      var n = Number(stats[id]) || 0;
+      if (sums[p.category] != null) sums[p.category] += n;
+      total += n;
+    });
+    wrap.innerHTML = Object.keys(CAT_LABELS).map(function (cat) {
+      var pct = total > 0 ? Math.round((sums[cat] / total) * 100) : 0;
+      return '<div class="stat-row">' +
+        '<span class="stat-label">' + CAT_LABELS[cat] + '</span>' +
+        '<span class="stat-track"><span class="stat-fill" style="width:' + pct + '%;background:' + CAT_COLORS[cat] + '"></span></span>' +
+        '<span class="stat-pct">' + pct + '%</span></div>';
+    }).join('') + '<p class="stat-total">إجمالي النقرات: ' + total + (total === 0 ? ' — اضغط أي منصة لبدء القياس' : '') + '</p>';
+  }
+
+  // ---------- بومودورو + ملاحظات ----------
+  var pomo = { mode: 'focus', left: 25 * 60, running: false, timer: null };
+  function fmtTime(s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }
+  function pomoRender() {
+    var el = document.getElementById('pomoTime');
+    var badge = document.getElementById('pomoMode');
+    if (el) el.textContent = fmtTime(pomo.left);
+    if (badge) badge.textContent = pomo.mode === 'focus' ? 'تركيز' : 'استراحة';
+    document.title = (pomo.running ? fmtTime(pomo.left) + ' • ' : '') + document.title.replace(/^\d{2}:\d{2} • /, '');
+  }
+  function pomoTick() {
+    pomo.left--;
+    if (pomo.left <= 0) {
+      pomoStop();
+      if (pomo.mode === 'focus') { pomo.mode = 'break'; pomo.left = 5 * 60; showToast('انتهت جلسة التركيز — استراحة 5 دقائق ☕'); }
+      else { pomo.mode = 'focus'; pomo.left = 25 * 60; showToast('انتهت الاستراحة — عد للتركيز ✓'); }
+      pomoRender(); return;
+    }
+    pomoRender();
+  }
+  function pomoStart() {
+    if (pomo.running) return;
+    pomo.running = true;
+    pomo.timer = setInterval(pomoTick, 1000);
+    var b = document.getElementById('pomoToggle'); if (b) b.textContent = 'إيقاف مؤقت';
+    pomoRender();
+  }
+  function pomoStop() {
+    pomo.running = false;
+    if (pomo.timer) clearInterval(pomo.timer);
+    pomo.timer = null;
+    var b = document.getElementById('pomoToggle'); if (b) b.textContent = 'ابدأ';
+    pomoRender();
+  }
+  function pomoReset() {
+    pomoStop();
+    pomo.mode = 'focus'; pomo.left = 25 * 60;
+    pomoRender();
+    showToast('أُعيد ضبط المؤقت');
+  }
+
+  // ---------- لوحة الأوامر Ctrl+K ----------
+  var palette = null, palInput = null, palList = null, palItems = [], palIndex = 0;
+  function buildCommands() {
+    var cmds = [
+      { label: 'تبديل الوضع الليلي / النهاري', hint: 'مظهر', run: function () { var b = document.getElementById('themeToggle'); if (b) b.click(); } },
+      { label: 'إضافة منصة جديدة', hint: 'تخصيص', run: function () { openPlatformModal(null); } },
+      { label: 'تصدير نسخة احتياطية JSON', hint: 'نسخ احتياطي', run: exportBackup },
+      { label: 'استيراد نسخة احتياطية', hint: 'نسخ احتياطي', run: function () { var f = document.getElementById('importFile'); if (f) f.click(); } },
+      { label: 'تصفير عدّاد الاستخدام', hint: 'إحصائيات', run: function () { var b = document.getElementById('resetStatsBtn'); if (b) b.click(); showToast('تم تصفير العداد'); } },
+      { label: 'بدء / إيقاف مؤقت بومودورو', hint: 'تركيز', run: function () { pomo.running ? pomoStop() : pomoStart(); } },
+      { label: 'الذهاب إلى الأعلى', hint: 'تنقل', run: function () { window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+    ];
+    var all = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms : [];
+    all.forEach(function (p) {
+      cmds.push({
+        label: 'فتح: ' + p.name + (p.arName ? ' (' + p.arName + ')' : ''),
+        hint: CAT_LABELS[p.category] || p.category,
+        run: function () {
+          if (typeof recordClick === 'function') recordClick(p.id);
+          window.open(p.url, '_blank', 'noopener');
+        }
+      });
+    });
+    return cmds;
+  }
+  function palFilter(q) {
+    q = (q || '').trim().toLowerCase();
+    var all = buildCommands();
+    if (!q) return all.slice(0, 30);
+    return all.filter(function (c) { return c.label.toLowerCase().indexOf(q) !== -1 || (c.hint || '').indexOf(q) !== -1; }).slice(0, 30);
+  }
+  function palRender() {
+    palItems = palFilter(palInput ? palInput.value : '');
+    palIndex = Math.min(palIndex, Math.max(0, palItems.length - 1));
+    if (!palList) return;
+    palList.innerHTML = palItems.length
+      ? palItems.map(function (c, i) {
+          return '<button type="button" class="pal-item' + (i === palIndex ? ' active' : '') + '" data-i="' + i + '">' +
+            '<span>' + esc(c.label) + '</span><span class="pal-hint">' + esc(c.hint || '') + '</span></button>';
+        }).join('')
+      : '<div class="pal-empty">لا توجد نتائج مطابقة</div>';
+    palList.querySelectorAll('.pal-item').forEach(function (btn) {
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); palRun(Number(btn.getAttribute('data-i'))); });
+    });
+  }
+  function palRun(i) {
+    var c = palItems[i]; if (!c) return;
+    closePalette();
+    setTimeout(function () { c.run(); }, 30);
+  }
+  function openPalette() {
+    if (!palette) {
+      palette = document.createElement('div');
+      palette.id = 'cmdPalette';
+      palette.className = 'modal-overlay hidden';
+      palette.innerHTML =
+        '<div class="pal-box" role="dialog" aria-modal="true">' +
+          '<input id="palInput" type="text" dir="auto" placeholder="اكتب اسم منصة أو أمراً… (↑↓ للتنقل، Enter للتنفيذ)" autocomplete="off">' +
+          '<div id="palList"></div>' +
+          '<div class="pal-foot">Ctrl+K للفتح • Esc للإغلاق</div>' +
+        '</div>';
+      document.body.appendChild(palette);
+      palInput = palette.querySelector('#palInput');
+      palList = palette.querySelector('#palList');
+      palette.addEventListener('click', function (e) { if (e.target === palette) closePalette(); });
+      palInput.addEventListener('input', function () { palIndex = 0; palRender(); });
+      palInput.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); palIndex = Math.min(palIndex + 1, palItems.length - 1); palRender(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); palIndex = Math.max(palIndex - 1, 0); palRender(); }
+        else if (e.key === 'Enter') { e.preventDefault(); palRun(palIndex); }
+      });
+    }
+    palette.classList.remove('hidden');
+    palInput.value = ''; palIndex = 0; palRender();
+    setTimeout(function () { palInput.focus(); }, 40);
+  }
+  function closePalette() { if (palette) palette.classList.add('hidden'); }
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k')) { e.preventDefault(); openPalette(); }
+    if (e.key === 'Escape') { closePalette(); closeModal(); }
+  });
+
+  // ---------- زر تثبيت PWA ----------
+  var deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstall = e;
+    var b = document.getElementById('installBtn');
+    if (b) b.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstall = null;
+    var b = document.getElementById('installBtn');
+    if (b) b.classList.add('hidden');
+    showToast('تم تثبيت التطبيق ✓');
+  });
+
+  // ---------- واجهة إضافية (أزرار + لوحة تركيز + إحصائيات) ----------
+  function injectUI() {
+    // أزرار إجراءات بجانب زر المظهر
+    var themeBtn = document.getElementById('themeToggle');
+    var host = themeBtn && themeBtn.parentElement;
+    if (host && !document.getElementById('addPlatformBtn')) {
+      var add = document.createElement('button');
+      add.type = 'button'; add.id = 'addPlatformBtn';
+      add.className = 'action-btn';
+      add.textContent = '+ منصة جديدة';
+      add.addEventListener('click', function () { openPlatformModal(null); });
+      host.insertBefore(add, themeBtn);
+
+      var exp = document.createElement('button');
+      exp.type = 'button'; exp.id = 'exportBtn';
+      exp.className = 'action-btn';
+      exp.textContent = 'تصدير JSON';
+      exp.addEventListener('click', exportBackup);
+      host.insertBefore(exp, themeBtn);
+
+      var impLabel = document.createElement('label');
+      impLabel.className = 'action-btn imp-label';
+      impLabel.textContent = 'استيراد';
+      impLabel.title = 'استيراد نسخة احتياطية JSON';
+      var fileInput = document.createElement('input');
+      fileInput.type = 'file'; fileInput.id = 'importFile';
+      fileInput.accept = 'application/json,.json'; fileInput.className = 'hidden';
+      fileInput.addEventListener('change', function () { importBackup(fileInput.files[0]); fileInput.value = ''; });
+      impLabel.appendChild(fileInput);
+      host.insertBefore(impLabel, themeBtn);
+
+      var inst = document.createElement('button');
+      inst.type = 'button'; inst.id = 'installBtn';
+      inst.className = 'action-btn hidden';
+      inst.textContent = 'تثبيت التطبيق';
+      inst.addEventListener('click', function () {
+        if (!deferredInstall) { showToast('افتح قائمة المتصفح ← تثبيت التطبيق'); return; }
+        deferredInstall.prompt();
+        deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); });
+      });
+      host.insertBefore(inst, themeBtn);
+
+      var palBtn = document.createElement('button');
+      palBtn.type = 'button'; palBtn.id = 'paletteBtn';
+      palBtn.className = 'action-btn';
+      palBtn.textContent = '⌘K الأوامر';
+      palBtn.title = 'لوحة الأوامر السريعة (Ctrl+K)';
+      palBtn.addEventListener('click', openPalette);
+      host.insertBefore(palBtn, themeBtn);
+    }
+
+    // لوحة التركيز والدراسة
+    if (!document.getElementById('focusPanel')) {
+      var main = document.querySelector('main');
+      var panel = document.createElement('section');
+      panel.id = 'focusPanel';
+      panel.className = 'focus-panel';
+      panel.innerHTML =
+        '<div class="focus-head"><span class="focus-title">التركيز والدراسة</span>' +
+        '<span id="pomoMode" class="pomo-mode">تركيز</span></div>' +
+        '<div class="pomo-row">' +
+          '<div id="pomoTime" class="pomo-time" dir="ltr">25:00</div>' +
+          '<div class="pomo-btns">' +
+            '<button type="button" id="pomoToggle" class="pm-primary">ابدأ</button>' +
+            '<button type="button" id="pomoReset" class="pm-ghost">إعادة ضبط</button>' +
+          '</div>' +
+        '</div>' +
+        '<textarea id="scratchpad" rows="3" class="pm-input" placeholder="مسودة سريعة: مهام، روابط، أفكار… (تُحفظ تلقائياً)"></textarea>';
+      if (main) main.appendChild(panel);
+      document.getElementById('pomoToggle').addEventListener('click', function () { pomo.running ? pomoStop() : pomoStart(); });
+      document.getElementById('pomoReset').addEventListener('click', pomoReset);
+      var pad = document.getElementById('scratchpad');
+      pad.value = localStorage.getItem(NOTE_KEY) || '';
+      pad.addEventListener('input', function () { localStorage.setItem(NOTE_KEY, pad.value); });
+    }
+
+    // حاوية رسم الإحصائيات داخل بطاقة الإحصائيات الحالية
+    var usage = document.getElementById('usageSummary');
+    if (usage && !document.getElementById('statsBars')) {
+      var bars = document.createElement('div');
+      bars.id = 'statsBars';
+      bars.className = 'stats-bars';
+      var card = usage.closest('div');
+      if (card && card.parentElement) card.parentElement.insertBefore(bars, card.nextSibling);
+    }
+  }
+
+  // ---------- أنماط ----------
+  function injectStyles() {
+    if (document.getElementById('featuresStyles')) return;
+    var st = document.createElement('style');
+    st.id = 'featuresStyles';
+    st.textContent = [
+      ".fav-img{width:20px;height:20px;border-radius:6px;flex:none;background:rgba(255,255,255,.7)}",
+      ".dark .fav-img{background:rgba(255,255,255,.12)}",
+      ".card-actions{position:absolute;top:10px;left:10px;display:flex;gap:6px;opacity:0;transition:opacity .2s;z-index:3}",
+      ".platform-card{position:relative}",
+      ".platform-card:hover .card-actions,.card-actions:focus-within{opacity:1}",
+      "@media(hover:none){.card-actions{opacity:1}}",
+      ".mini-btn{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.9);border:1px solid rgba(148,163,184,.5);color:#334155;font-size:14px;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.12)}",
+      ".dark .mini-btn{background:rgba(15,23,42,.85);color:#e2e8f0;border-color:rgba(100,116,139,.6)}",
+      ".mini-btn:hover{transform:scale(1.08)}",
+      ".fav-btn{color:#f59e0b!important;font-size:17px}",
+      ".action-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.85);border:1px solid #e2e8f0;color:#334155;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.06);transition:transform .15s}",
+      ".dark .action-btn{background:rgba(30,41,59,.85);border-color:#334155;color:#e2e8f0}",
+      ".action-btn:hover{transform:scale(1.05)}",
+      ".imp-label{cursor:pointer}",
+      ".modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;z-index:80;padding:18px;overflow-y:auto}",
+      ".modal-overlay.hidden{display:none}",
+      ".modal-box{margin-top:6vh;width:100%;max-width:480px;background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(2,6,23,.35)}",
+      ".dark .modal-box{background:#0f172a;border-color:#1e293b}",
+      ".pm-label{display:block;font-size:13px;font-weight:700;color:#475569;margin-bottom:10px}",
+      ".dark .pm-label{color:#cbd5e1}",
+      ".pm-input{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:14px;background:#f1f5f9;border:1px solid transparent;color:#1e293b;font-size:14px}",
+      ".dark .pm-input{background:#1e293b;color:#f1f5f9}",
+      ".pm-input:focus{outline:none;border-color:#38bdf8}",
+      ".pm-primary{padding:10px 18px;border-radius:14px;background:#0284c7;color:#fff;font-weight:800;font-size:14px;border:none;cursor:pointer}",
+      ".pm-primary:hover{background:#0369a1}",
+      ".pm-ghost{padding:10px 16px;border-radius:14px;background:transparent;border:1px solid #cbd5e1;color:#475569;font-weight:700;font-size:14px;cursor:pointer}",
+      ".dark .pm-ghost{border-color:#475569;color:#cbd5e1}",
+      ".pal-box{margin-top:10vh;width:100%;max-width:560px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(2,6,23,.4)}",
+      ".dark .pal-box{background:#0f172a;border-color:#1e293b}",
+      "#palInput{width:100%;padding:16px;font-size:16px;border:none;border-bottom:1px solid #e2e8f0;background:transparent;color:#0f172a}",
+      ".dark #palInput{color:#f8fafc;border-color:#1e293b}",
+      "#palInput:focus{outline:none}",
+      "#palList{max-height:46vh;overflow-y:auto;padding:8px}",
+      ".pal-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:right;padding:11px 12px;border-radius:12px;background:transparent;border:none;color:#1e293b;font-size:14px;font-weight:600;cursor:pointer}",
+      ".dark .pal-item{color:#e2e8f0}",
+      ".pal-item.active{background:#e0f2fe}",
+      ".dark .pal-item.active{background:#0c4a6e}",
+      ".pal-hint{font-size:11px;color:#94a3b8;font-weight:700;flex:none}",
+      ".pal-empty{padding:22px;text-align:center;color:#94a3b8;font-size:14px}",
+      ".pal-foot{padding:10px 14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;text-align:center}",
+      ".dark .pal-foot{border-color:#1e293b}",
+      ".focus-panel{margin-top:20px;background:rgba(255,255,255,.75);border:1px solid #e2e8f0;border-radius:24px;padding:20px;backdrop-filter:blur(10px)}",
+      ".dark .focus-panel{background:rgba(15,23,42,.6);border-color:#1e293b}",
+      ".focus-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}",
+      ".focus-title{font-weight:800;font-size:16px;color:#1e293b}",
+      ".dark .focus-title{color:#f8fafc}",
+      ".pomo-mode{font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1}",
+      ".dark .pomo-mode{background:#0c4a6e;color:#7dd3fc}",
+      ".pomo-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}",
+      ".pomo-time{font-size:42px;font-weight:900;letter-spacing:2px;color:#0f172a;font-variant-numeric:tabular-nums}",
+      ".dark .pomo-time{color:#f8fafc}",
+      ".pomo-btns{display:flex;gap:8px}",
+      ".stats-bars{margin-top:14px;width:100%;display:flex;flex-direction:column;gap:8px}",
+      ".stat-row{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;color:#475569}",
+      ".dark .stat-row{color:#cbd5e1}",
+      ".stat-label{width:110px;flex:none}",
+      ".stat-track{flex:1;height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden}",
+      ".dark .stat-track{background:#1e293b}",
+      ".stat-fill{display:block;height:100%;border-radius:999px;transition:width .5s ease}",
+      ".stat-pct{width:42px;flex:none;text-align:left;font-variant-numeric:tabular-nums}",
+      ".stat-total{font-size:12px;color:#94a3b8;margin-top:4px}",
+      "#toast{position:fixed;bottom:22px;right:22px;z-index:120;background:#0f172a;color:#f8fafc;padding:12px 18px;border-radius:16px;font-size:14px;font-weight:700;box-shadow:0 16px 40px rgba(2,6,23,.4);opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;max-width:86vw}",
+      "#toast.show{opacity:1;transform:translateY(0)}",
+      "#toast.hidden{display:none}"
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  // ---------- Toast element ----------
+  function ensureToast() {
+    if (!document.getElementById('toast')) {
+      var t = document.createElement('div');
+      t.id = 'toast'; t.className = 'hidden';
+      document.body.appendChild(t);
+    }
+  }
+
+  // ---------- إقلاع ----------
+  function init() {
+    ensureToast();
+    injectStyles();
+    injectUI();
+    mergePlatforms();
+    enhanceCards();
+    renderStats();
+    pomoRender();
+    // إعادة تزيين البطاقات بعد كل رسم (البحث/الفلتر/النقرات تغيّر DOM)
+    var gridHost = document.getElementById('aiGrid');
+    if (gridHost && window.MutationObserver) {
+      var obs = new MutationObserver(function () { enhanceCards(); renderStats(); });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+    // تحديث الإحصائيات عند أي نقرة مسجلة
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.platform-card')) {
+        setTimeout(renderStats, 60);
+      }
+    }, true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('./sw.js').catch(function () {});
+            });
+        }
     </script>
 </body>
 </html>
