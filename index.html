@@ -3491,6 +3491,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
     if (btn) { btn.classList.toggle('active', on); btn.textContent = on ? '🌿 التوفير مفعّل' : '🌿 وضع التوفير'; }
     // الساعة: كل ثانية ← كل دقيقة (نفس المؤقّت الوحيد، بلا مضاعفة)
     if (clockStarted) startEcoClock(); else ensureEcoClock();
+    // الإطار الحي: ينطفئ مع التوفير، ويعود عند إيقافه حسب اختيار المستخدم المحفوظ
+    try { window.__jameelSyncEdgeWithEco && window.__jameelSyncEdgeWithEco(on); } catch (e) {}
     if (!silent) showToastSafe(on ? 'وضع التوفير مفعّل — خلفيات وتوهج وساعة أبطأ 🌿' : 'أُوقف وضع التوفير');
   }
   function setupEco() {
@@ -3738,8 +3740,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
             if (reducedMotion) enabled = false;
             let angle = 0;
             let rafId = null;
+            const isEcoOn = () => document.body.classList.contains('eco-mode');
             const applyState = () => {
-                frame.classList.toggle('is-paused', !enabled);
+                frame.classList.toggle('is-paused', !enabled || isEcoOn());
                 const btn = document.getElementById('toggleEdgeBtn');
                 if (btn) {
                     btn.setAttribute('aria-pressed', String(enabled));
@@ -3747,12 +3750,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
             };
             const step = () => {
-                if (enabled && !document.hidden) {
+                if (enabled && !isEcoOn() && !document.hidden) {
                     angle = (angle + 0.35) % 360;
                     frame.style.setProperty('--edge-angle', angle + 'deg');
                 }
                 rafId = requestAnimationFrame(step);
             };
+            // مزامنة خارجية من وضع التوفير: الإطار لا يعمل إلا والتوفير متوقف
+            window.__jameelSyncEdgeWithEco = () => applyState();
             window.toggleLiveEdgeFrame = () => {
                 enabled = !enabled;
                 try { localStorage.setItem(STORAGE_KEY, String(enabled)); } catch (e) {}
