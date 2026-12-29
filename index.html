@@ -1479,7 +1479,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     pomo.left--;
     if (pomo.left <= 0) {
       pomoStop();
-      if (pomo.mode === 'focus') { pomo.mode = 'break'; pomo.left = 5 * 60; showToast('انتهت جلسة التركيز — استراحة 5 دقائق ☕'); }
+      if (pomo.mode === 'focus') { pomo.mode = 'break'; pomo.left = 5 * 60; triggerPomodoroDoneAlert(); showToast('انتهت جلسة التركيز — استراحة 5 دقائق ☕'); }
       else { pomo.mode = 'focus'; pomo.left = 25 * 60; showToast('انتهت الاستراحة — عد للتركيز ✓'); }
       pomoRender(); return;
     }
@@ -1487,6 +1487,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
   }
   function pomoStart() {
     if (pomo.running) return;
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        var p = Notification.requestPermission();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
     pomo.running = true;
     pomo.timer = setInterval(pomoTick, 1000);
     var b = document.getElementById('pomoToggle'); if (b) b.textContent = 'إيقاف مؤقت';
@@ -1498,6 +1504,54 @@ Check your Browserslist config to be sure that your targets are set up correctly
     pomo.timer = null;
     var b = document.getElementById('pomoToggle'); if (b) b.textContent = 'ابدأ';
     pomoRender();
+  }
+  // تنبيه انتهاء جلسة التركيز: نبض واهتزاز للصندوق + قفز القطة + نغمة لطيفة + إشعار نظام اختياري
+  var pomoAlertTimer = null;
+  function playGentleChime() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var notes = [523.25, 659.25, 783.99];
+      notes.forEach(function (freq, i) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var start = ctx.currentTime + i * 0.16;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.08, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+      });
+    } catch (e) {}
+  }
+  function triggerPomodoroDoneAlert() {
+    var box = document.querySelector('.focus-panel');
+    var cat = document.getElementById('topCat');
+    if (box) {
+      box.classList.remove('is-done');
+      void box.offsetWidth;
+      box.classList.add('is-done');
+    }
+    if (cat) cat.classList.add('is-alerting');
+    playGentleChime();
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+      try {
+        new Notification('بوابة جميل الشورى — انتهى وقت التركيز', {
+          body: 'أتممت 25 دقيقة بنجاح، خذ استراحة 5 دقائق.',
+          silent: false
+        });
+      } catch (e) {}
+    }
+    if (pomoAlertTimer) clearTimeout(pomoAlertTimer);
+    pomoAlertTimer = setTimeout(function () {
+      if (box) box.classList.remove('is-done');
+      if (cat) cat.classList.remove('is-alerting');
+    }, 5000);
   }
   function pomoReset() {
     pomoStop();
@@ -1763,8 +1817,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".pal-empty{padding:22px;text-align:center;color:#94a3b8;font-size:14px}",
       ".pal-foot{padding:10px 14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;text-align:center}",
       ".dark .pal-foot{border-color:#1e293b}",
-      ".focus-panel{margin-top:20px;background:rgba(255,255,255,.75);border:1px solid #e2e8f0;border-radius:24px;padding:20px;backdrop-filter:blur(10px)}",
+      ".focus-panel{position:relative;margin-top:20px;background:rgba(255,255,255,.75);border:1px solid #e2e8f0;border-radius:24px;padding:20px;backdrop-filter:blur(10px);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}",
       ".dark .focus-panel{background:rgba(15,23,42,.6);border-color:#1e293b}",
+      ".focus-panel.is-done{border-color:#38bdf8;box-shadow:0 0 0 0 rgba(56,189,248,.7),0 0 28px rgba(129,140,248,.45);animation:pomoAlertPulse .9s ease-in-out 5,pomoShake .45s ease 2}",
+      ".focus-panel.is-done::after{content:'انتهى وقت التركيز — خذ راحة 5 دقائق';position:absolute;top:-34px;inset-inline-start:0;background:linear-gradient(90deg,#0284c7,#6366f1);color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;white-space:nowrap;box-shadow:0 8px 20px rgba(2,6,23,.35)}",
+      "#topCat.is-alerting{animation:catNotifyBounce .65s ease-in-out 4;border-color:rgba(129,140,248,.95);box-shadow:0 0 24px rgba(56,189,248,.55)}",
+      "@keyframes pomoAlertPulse{0%{box-shadow:0 0 0 0 rgba(56,189,248,.75)}70%{box-shadow:0 0 0 16px rgba(56,189,248,0)}100%{box-shadow:0 0 0 0 rgba(56,189,248,0)}}",
+      "@keyframes pomoShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px) rotate(-.6deg)}75%{transform:translateX(6px) rotate(.6deg)}}",
+      "@keyframes catNotifyBounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.08)}}",
+      "@media(prefers-reduced-motion:reduce){.focus-panel.is-done,#topCat.is-alerting{animation:none}}",
       ".focus-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}",
       ".focus-title{font-weight:800;font-size:16px;color:#1e293b}",
       ".dark .focus-title{color:#f8fafc}",
