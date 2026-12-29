@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b2e6d" />
+    <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
     <title>جميل الشورى | بوابة الذكاء الاصطناعي والتواصل الاجتماعي</title>
     <!-- خط Cairo ومكتبة Tailwind مستضافتان محلياً داخل الموقع -->
     <style>/* Cairo مضمنة */
@@ -1516,14 +1516,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       var inst = document.createElement('button');
       inst.type = 'button'; inst.id = 'installBtn';
-      inst.className = 'action-btn';
+      inst.className = 'action-btn hidden';
       inst.textContent = 'تثبيت التطبيق';
-      inst.title = 'ثبّت بوابة جميل على الشاشة الرئيسية كتطبيق';
       inst.addEventListener('click', function () {
-        if (!deferredInstall) {
-          showToast('للثبيت: افتح قائمة Chrome (⋮) ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» — وإذا لم تظهر، تصفّح الموقع دقيقتين ثم جرّب مجدداً');
-          return;
-        }
+        if (!deferredInstall) { showToast('افتح قائمة المتصفح ← تثبيت التطبيق'); return; }
         deferredInstall.prompt();
         deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); });
       });
