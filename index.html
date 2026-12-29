@@ -1560,6 +1560,289 @@ Check your Browserslist config to be sure that your targets are set up correctly
     showToast('أُعيد ضبط المؤقت');
   }
 
+  // ---------- البحث الذكي ----------
+  function setupSmartSearch() {
+    var input = document.getElementById('searchInput');
+    if (!input || input.getAttribute('data-smart-ready') === '1') return;
+    var wrap = input.parentElement;
+    if (!wrap) return;
+    input.setAttribute('data-smart-ready', '1');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('aria-label', 'بحث ذكي عن منصة أو مهمة أو أمر');
+    input.setAttribute('aria-controls', 'smartSearchPanel');
+    input.setAttribute('aria-expanded', 'false');
+    wrap.classList.add('smart-search-wrap');
+
+    var clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'smart-search-clear';
+    clear.id = 'clearSmartSearch';
+    clear.setAttribute('aria-label', 'مسح البحث');
+    clear.title = 'مسح البحث';
+    clear.textContent = '×';
+    wrap.appendChild(clear);
+
+    var panel = document.createElement('div');
+    panel.id = 'smartSearchPanel';
+    panel.className = 'smart-search-panel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'listbox');
+    panel.setAttribute('aria-label', 'اقتراحات البحث الذكي');
+    panel.innerHTML = '<div class="smart-intents" id="smartIntents">' +
+      '<button type="button" class="intent-chip" data-intent="code" aria-pressed="false">برمجة وكود</button>' +
+      '<button type="button" class="intent-chip" data-intent="study" aria-pressed="false">دراسة ومراجع</button>' +
+      '<button type="button" class="intent-chip" data-intent="ai" aria-pressed="false">ذكاء اصطناعي</button>' +
+      '<button type="button" class="intent-chip" data-intent="contact" aria-pressed="false">تواصل سريع</button>' +
+      '</div><ul class="smart-results" id="smartResults"></ul>' +
+      '<div class="smart-search-hint">↑ ↓ للتنقل · Enter للاختيار · Esc للإغلاق</div>';
+    wrap.appendChild(panel);
+
+    var catHead = document.getElementById('catHead');
+    var results = panel.querySelector('#smartResults');
+    var intentsWrap = panel.querySelector('#smartIntents');
+    var activeIntent = null;
+    var selectedIndex = 0;
+    var currentList = [];
+    var usageKey = 'jameel_alshoura_stats_v1';
+
+    var intentWords = {
+      code: ['برمجة','كود','كودات','برمج','تطوير','توثيق','github','git','code','coding','programming','developer','python','بايثون','c++','html','css','javascript','javascript','js','java','واجهات','خوارزمية','algorithm'],
+      study: ['دراسة','درس','محاضرة','محاضرات','تلخيص','ملخص','بحث','مراجع','مرجع','ملاحظات','pdf','كتاب','ملفات','جامعة','جامعي','study','lecture','summary','summarize','research','notes','reference','document'],
+      ai: ['ذكاء اصطناعي','ذكاء','اصطناعي','ai','chatgpt','gemini','claude','deepseek','manus','صور','فيديو','صوت','نموذج','نماذج','مساعد ذكي'],
+      contact: ['واتساب','واتس اب','whatsapp','واتس','بريد','ايميل','إيميل','email','gmail','تواصل','اتصال','فيسبوك','facebook','انستغرام','instagram','نسخ البريد','copy email']
+    };
+    var aliases = {
+      gemini: ['جيمناي','جيميناي','جيميني','google gemini','جوجل جيميني'],
+      chatgpt: ['chat gpt','شات جي بي تي','جي بي تي','openai'],
+      notebooklm: ['notebook lm','نوت بوك ال ام','نوتبوك ال ام','نوت بوك','تلخيص pdf','تلخيص محاضرات'],
+      aistudio: ['ai studio','google ai studio','جوجل ai ستوديو','استوديو جوجل'],
+      gdrive: ['google drive','جوجل درايف','غوغل درايف','درايف','drive'],
+      overleaf: ['اوفيرليف','أوفرليف','latex','لاتكس','بحث جامعي'],
+      elevenlabs: ['eleven labs','إليفن لابس','تعليق صوتي','تحويل النص الى صوت'],
+      whatsapp: ['واتس اب','واتساب مباشر','مراسلة واتساب'],
+      email: ['نسخ البريد','بريد إلكتروني','البريد الالكتروني','gmail','copy email']
+    };
+
+    function normalizeSmart(text) {
+      return String(text == null ? '' : text).toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/[ؤئ]/g, 'ء').replace(/[ـ]/g, '')
+        .replace(/[^\p{L}\p{N}+#.\s-]/gu, ' ')
+        .replace(/\s+/g, ' ').trim();
+    }
+    function editDistance(a, b, cap) {
+      if (Math.abs(a.length - b.length) > cap) return cap + 1;
+      var prev = new Array(b.length + 1), curr = new Array(b.length + 1);
+      for (var j = 0; j <= b.length; j++) prev[j] = j;
+      for (var i = 1; i <= a.length; i++) {
+        curr[0] = i;
+        var rowMin = curr[0];
+        for (j = 1; j <= b.length; j++) {
+          curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+          if (curr[j] < rowMin) rowMin = curr[j];
+        }
+        if (rowMin > cap) return cap + 1;
+        var tmp = prev; prev = curr; curr = tmp;
+      }
+      return prev[b.length];
+    }
+    function readUsage() {
+      try { return JSON.parse(localStorage.getItem(usageKey) || '{}') || {}; }
+      catch (e) { return {}; }
+    }
+    function platformIntents(p, text) {
+      var out = [];
+      var id = String(p.id || '').toLowerCase();
+      var cat = String(p.category || '').toLowerCase();
+      if (cat === 'ai') out.push('ai');
+      if (['notebooklm','gdrive','overleaf','notion'].indexOf(id) !== -1 || /محاضر|تلخيص|ملاحظ|pdf|مراجع|دراسه|جامعي|تقارير|ابحاث|بحث جامعي|ملفات دراسيه|lecture|summary|research/.test(text + ' ' + id)) out.push('study');
+      if (['chatgpt','gemini','claude','deepseek','manus','aistudio','overleaf','figma'].indexOf(id) !== -1 || /برمج|كود|python|github|gitlab|html|css|javascript|software|خوارزم|واجهات|تطوير التطبيقات|تطوير البرمج|coding|developer/.test(text + ' ' + id)) out.push('code');
+      if (/ai|ذكاء اصطناعي/.test(cat)) out.push('ai');
+      if (['whatsapp','telegram','facebook','instagram'].indexOf(id) !== -1) out.push('contact');
+      return out.filter(function (v, i, a) { return a.indexOf(v) === i; });
+    }
+    function getItems() {
+      var usage = readUsage();
+      var list = [];
+      var plats = Array.isArray(window.platforms) ? window.platforms : [];
+      plats.forEach(function (p) {
+        var id = String(p.id || '');
+        var extras = aliases[id] || [];
+        var fields = [p.name, p.arName, p.badge, p.description, p.url, id].concat(extras);
+        var text = fields.join(' ');
+        var intents = platformIntents(p, text);
+        if (intents.indexOf('study') !== -1) fields = fields.concat(intentWords.study);
+        if (intents.indexOf('code') !== -1) fields = fields.concat(intentWords.code);
+        if (intents.indexOf('ai') !== -1) fields = fields.concat(intentWords.ai);
+        var categoryNames = { ai: 'ذكاء اصطناعي', social: 'تواصل اجتماعي', video: 'فيديو وترفيه', messaging: 'مراسلة وعمل' };
+        list.push({ type: 'platform', id: id, title: p.name || id, subtitle: (p.arName ? p.arName + ' · ' : '') + (categoryNames[p.category] || p.category || 'منصة'), url: p.url, fields: fields, intents: intents, clicks: Number(usage[id] || 0), platform: p });
+      });
+      list.push({ type: 'command', id: 'smart-wa', title: 'واتساب مباشر · 0934323808', subtitle: 'أمر سريع · تواصل', fields: ['واتساب','واتس اب','واتساب مباشر','whatsapp','wa','phone','0934323808','963934323808','تواصل سريع'], intents: ['contact'], clicks: 0, run: function () { window.open('https://api.whatsapp.com/send?phone=963934323808', '_blank', 'noopener,noreferrer'); } });
+      list.push({ type: 'command', id: 'smart-mail', title: 'مراسلة البريد · alshowr.com@gmail.com', subtitle: 'أمر سريع · تواصل', fields: ['بريد','البريد الإلكتروني','بريد إلكتروني','ايميل','إيميل','email','gmail','alshowr.com@gmail.com','مراسلة البريد'], intents: ['contact'], clicks: 0, run: function () { window.location.href = 'mailto:alshowr.com@gmail.com'; } });
+      list.push({ type: 'command', id: 'smart-copy-mail', title: 'نسخ البريد الإلكتروني', subtitle: 'أمر سريع · حافظة', fields: ['نسخ البريد','نسخ الإيميل','copy email','copy mail','بريد إلكتروني','alshowr.com@gmail.com'], intents: ['contact'], clicks: 0, run: function () { copySmartMail(); } });
+      return list;
+    }
+    function copySmartMail() {
+      var mail = 'alshowr.com@gmail.com';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mail).then(function () { showToast('تم نسخ البريد الإلكتروني ✓'); }, function () { fallbackCopyMail(mail); });
+      } else fallbackCopyMail(mail);
+    }
+    function fallbackCopyMail(mail) {
+      var ta = document.createElement('textarea');
+      ta.value = mail; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('تم نسخ البريد الإلكتروني ✓'); }
+      catch (e) { showToast('تعذر النسخ تلقائياً: ' + mail); }
+      ta.remove();
+    }
+    function fuzzyScore(query, fields) {
+      if (!query) return 0;
+      var q = normalizeSmart(query);
+      if (!q) return 0;
+      var terms = fields.map(normalizeSmart).filter(Boolean);
+      var joined = terms.join(' ');
+      if (joined.indexOf(q) !== -1) return 100 + (terms.some(function (t) { return t === q; }) ? 25 : 0);
+      var tokens = q.split(' ');
+      var sum = 0, matched = 0;
+      tokens.forEach(function (token) {
+        if (!token) return;
+        var best = 0;
+        terms.forEach(function (term) {
+          if (term.indexOf(token) !== -1 || token.indexOf(term) !== -1) best = Math.max(best, 72);
+          var words = term.split(/[\s./_-]+/);
+          words.forEach(function (word) {
+            if (!word) return;
+            if (word === token) best = Math.max(best, 95);
+            else if (word.indexOf(token) === 0 || token.indexOf(word) === 0) best = Math.max(best, 80);
+            var max = token.length >= 7 ? 2 : (token.length >= 4 ? 1 : 0);
+            if (max) {
+              var d = editDistance(token, word, max);
+              if (d <= max) best = Math.max(best, 65 - d * 14);
+            }
+          });
+        });
+        if (best > 0) { matched++; sum += best; }
+      });
+      if (!matched) return 0;
+      return matched === tokens.length ? sum / tokens.length : (sum / tokens.length) * 0.45;
+    }
+    function renderSmartResults() {
+      var query = input.value.trim();
+      var all = getItems();
+      var scored = all.map(function (item, order) {
+        if (activeIntent && item.intents.indexOf(activeIntent) === -1) return null;
+        var score;
+        if (query) {
+          score = fuzzyScore(query, item.fields.concat([item.title, item.subtitle]));
+          if (!score) return null;
+        } else if (activeIntent) score = 60;
+        else {
+          if (item.type !== 'platform') return null;
+          score = 5;
+        }
+        if (activeIntent) score += 48;
+        score += Math.min(30, (item.clicks || 0) * 3);
+        return { item: item, score: score, order: order };
+      }).filter(Boolean).sort(function (a, b) { return b.score - a.score || a.order - b.order; }).slice(0, 8);
+      currentList = scored.map(function (x) { return x.item; });
+      selectedIndex = 0;
+      if (!currentList.length) {
+        results.innerHTML = '<li class="smart-result-empty">لا توجد نتائج مطابقة — جرّب مرادفاً آخر</li>';
+        return;
+      }
+      results.innerHTML = currentList.map(function (item, i) {
+        var icon = item.type === 'command' ? '⚡' : '↗';
+        var useText = item.type === 'platform' && item.clicks ? ' · ' + item.clicks + ' زيارة' : '';
+        return '<li><button type="button" class="smart-result-item' + (i === 0 ? ' is-selected' : '') + '" role="option" aria-selected="' + (i === 0 ? 'true' : 'false') + '" data-smart-index="' + i + '">' +
+          '<span class="smart-result-main"><span class="smart-result-icon" aria-hidden="true">' + icon + '</span><span class="smart-result-copy"><strong>' + esc(item.title) + '</strong><small>' + esc(item.subtitle + useText) + '</small></span></span>' +
+          '<span class="smart-result-meta">' + (item.type === 'command' ? 'تنفيذ' : 'فتح') + '</span></button></li>';
+      }).join('');
+    }
+    function openSmartPanel() {
+      panel.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      if (catHead) catHead.classList.add('is-search-thinking');
+      renderSmartResults();
+    }
+    function closeSmartPanel() {
+      panel.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      if (catHead) catHead.classList.remove('is-search-thinking');
+    }
+    function updateSelection() {
+      results.querySelectorAll('.smart-result-item').forEach(function (el, i) {
+        var active = i === selectedIndex;
+        el.classList.toggle('is-selected', active);
+        el.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    function runItem(item) {
+      if (!item) return;
+      if (item.type === 'platform') {
+        var usage = readUsage();
+        usage[item.id] = Number(usage[item.id] || 0) + 1;
+        try { localStorage.setItem(usageKey, JSON.stringify(usage)); } catch (e) {}
+        if (typeof renderStats === 'function') renderStats();
+        window.open(item.url, '_blank', 'noopener,noreferrer');
+      } else if (item.run) item.run();
+      closeSmartPanel();
+    }
+
+    input.addEventListener('focus', openSmartPanel);
+    input.addEventListener('input', function () {
+      clear.style.display = input.value ? 'block' : 'none';
+      if (!panel.hidden) renderSmartResults();
+    });
+    clear.addEventListener('click', function () {
+      input.value = '';
+      activeIntent = null;
+      intentsWrap.querySelectorAll('.intent-chip').forEach(function (chip) { chip.classList.remove('active'); chip.setAttribute('aria-pressed', 'false'); });
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      openSmartPanel(); input.focus();
+    });
+    intentsWrap.addEventListener('click', function (e) {
+      var chip = e.target.closest('.intent-chip');
+      if (!chip) return;
+      activeIntent = activeIntent === chip.getAttribute('data-intent') ? null : chip.getAttribute('data-intent');
+      intentsWrap.querySelectorAll('.intent-chip').forEach(function (c) {
+        var active = c.getAttribute('data-intent') === activeIntent;
+        c.classList.toggle('active', active); c.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      renderSmartResults();
+    });
+    results.addEventListener('click', function (e) {
+      var btn = e.target.closest('.smart-result-item[data-smart-index]');
+      if (btn) runItem(currentList[Number(btn.getAttribute('data-smart-index'))]);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (panel.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (currentList.length) {
+          selectedIndex = (selectedIndex + (e.key === 'ArrowDown' ? 1 : -1) + currentList.length) % currentList.length;
+          updateSelection();
+        }
+      } else if (e.key === 'Enter' && currentList.length) {
+        e.preventDefault(); e.stopImmediatePropagation(); runItem(currentList[selectedIndex]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation(); closeSmartPanel();
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (!wrap.contains(e.target)) closeSmartPanel();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '') && !(e.target && e.target.isContentEditable)) {
+        e.preventDefault(); input.focus(); openSmartPanel();
+      }
+    });
+    clear.style.display = 'none';
+  }
+
   // ---------- لوحة الأوامر Ctrl+K ----------
   var palette = null, palInput = null, palList = null, palItems = [], palIndex = 0;
   function buildCommands() {
@@ -1817,6 +2100,35 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".pal-empty{padding:22px;text-align:center;color:#94a3b8;font-size:14px}",
       ".pal-foot{padding:10px 14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;text-align:center}",
       ".dark .pal-foot{border-color:#1e293b}",
+      ".smart-search-wrap{position:relative;z-index:30;width:100%}",
+      ".smart-search-clear{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:#94a3b8;font-size:22px;line-height:1;cursor:pointer;display:none;z-index:2}",
+      ".smart-search-clear:hover{background:rgba(148,163,184,.16);color:#38bdf8}",
+      ".smart-search-wrap input{padding-left:46px!important}",
+      ".smart-search-panel{position:absolute;top:calc(100% + 8px);inset-inline:0;z-index:9995;padding:10px;border-radius:16px;background:rgba(248,250,252,.98);border:1px solid rgba(56,189,248,.38);box-shadow:0 18px 40px rgba(2,6,23,.25);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);max-height:min(72vh,430px);overflow:auto}",
+      ".dark .smart-search-panel{background:rgba(15,23,42,.97);border-color:rgba(129,140,248,.4);box-shadow:0 18px 40px rgba(2,6,23,.55)}",
+      ".smart-intents{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}",
+      ".intent-chip{font-family:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid rgba(56,189,248,.35);background:rgba(224,242,254,.65);color:#334155;cursor:pointer;transition:background .18s ease,color .18s ease,transform .18s ease}",
+      ".dark .intent-chip{background:rgba(30,41,59,.8);color:#e2e8f0}",
+      ".intent-chip:hover{transform:translateY(-1px)}",
+      ".intent-chip.active{background:linear-gradient(90deg,#0284c7,#6366f1);border-color:transparent;color:#fff}",
+      ".smart-results{list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto}",
+      ".smart-results li{margin:0;padding:0}",
+      ".smart-result-item{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 10px;border:0;border-radius:10px;background:transparent;text-align:right;cursor:pointer;color:#0f172a;font-family:inherit}",
+      ".dark .smart-result-item{color:#f1f5f9}",
+      ".smart-result-item:hover,.smart-result-item.is-selected{background:rgba(56,189,248,.16)}",
+      ".smart-result-main{display:flex;align-items:center;gap:10px;min-width:0}",
+      ".smart-result-icon{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:9px;background:rgba(56,189,248,.12);color:#0284c7;font-size:14px}",
+      ".dark .smart-result-icon{background:rgba(56,189,248,.16);color:#7dd3fc}",
+      ".smart-result-copy{display:flex;flex-direction:column;min-width:0;gap:2px}",
+      ".smart-result-copy strong{font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".smart-result-copy small,.smart-result-meta{font-size:11px;color:#64748b}",
+      ".dark .smart-result-copy small,.dark .smart-result-meta{color:#94a3b8}",
+      ".smart-result-empty{padding:14px 10px;color:#64748b;font-size:13px;text-align:center}",
+      ".dark .smart-result-empty{color:#94a3b8}",
+      ".smart-search-hint{padding:8px 6px 2px;border-top:1px solid rgba(148,163,184,.2);margin-top:6px;color:#94a3b8;font-size:10px}",
+      "#catHead.is-search-thinking{animation:catSearchNod .55s ease-in-out 2;transform-origin:50px 52px}",
+      "@keyframes catSearchNod{0%,100%{transform:rotate(0)}35%{transform:rotate(-5deg)}70%{transform:rotate(4deg)}}",
+      "@media(prefers-reduced-motion:reduce){#catHead.is-search-thinking{animation:none}}",
       ".focus-panel{position:relative;margin-top:20px;background:rgba(255,255,255,.75);border:1px solid #e2e8f0;border-radius:24px;padding:20px;backdrop-filter:blur(10px);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}",
       ".dark .focus-panel{background:rgba(15,23,42,.6);border-color:#1e293b}",
       ".focus-panel.is-done{border-color:#38bdf8;box-shadow:0 0 0 0 rgba(56,189,248,.7),0 0 28px rgba(129,140,248,.45);animation:pomoAlertPulse .9s ease-in-out 5,pomoShake .45s ease 2}",
@@ -1866,6 +2178,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     injectStyles();
     injectUI();
     mergePlatforms();
+    setupSmartSearch();
     enhanceCards();
     renderStats();
     pomoRender();
