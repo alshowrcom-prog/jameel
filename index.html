@@ -194,6 +194,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
             .top-cat-widget{position:fixed;top:12px;left:18px;z-index:999;width:60px;height:54px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:rgba(15,23,42,.72);border:1px solid rgba(56,189,248,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(2,6,23,.25);pointer-events:none}
             #catHead{transform-origin:50px 52px;transform-box:view-box;transition:transform .08s ease-out}
         }
+        /* شريط التواصل المباشر (واتساب + بريد) */
+        .contact-bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;max-width:72rem;width:100%;margin:0 auto;padding:0 16px 22px}
+        .contact-btn{display:inline-flex;align-items:center;gap:9px;padding:11px 22px;border-radius:999px;font-weight:800;font-size:15px;line-height:1;text-decoration:none;color:#fff;box-shadow:0 6px 18px rgba(2,6,23,.28);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+        .contact-btn svg{width:20px;height:20px;flex:none}
+        .contact-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+        .contact-btn:active{transform:scale(.97)}
+        .contact-btn:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+        .wa-btn{background:linear-gradient(135deg,#22c55e,#128c7e)}
+        .mail-btn{background:linear-gradient(135deg,#0ea5e9,#6366f1)}
+        @media(max-width:480px){.contact-btn{padding:10px 18px;font-size:14px}}
     </style>
 </head>
 <body class="bg-mesh-dark text-slate-100 min-h-screen flex flex-col selection:bg-sky-500 selection:text-white" id="pageBody">
@@ -290,6 +300,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
         </div>
     </header>
+
+    <!-- التواصل المباشر مع جميل الشورى -->
+    <div class="contact-bar" aria-label="التواصل المباشر مع جميل الشورى">
+        <a href="https://api.whatsapp.com/send?phone=963934323808&text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89" target="_blank" rel="noopener noreferrer" class="contact-btn wa-btn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.83 9.83 0 0 0 12.04 2m0 18.03a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.12.82.83-3.04-.2-.31a8.1 8.1 0 0 1-1.24-4.28c0-4.47 3.64-8.11 8.16-8.11 2.16 0 4.2.84 5.73 2.37a8.06 8.06 0 0 1 2.38 5.74c0 4.47-3.64 8.12-8.11 8.12m4.45-6.08c-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.25-.63.79-.77.96-.14.16-.29.18-.53.06-.25-.12-1.03-.38-1.96-1.21-.73-.65-1.21-1.45-1.36-1.7-.14-.24-.01-.38.11-.5.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.55-.43h-.47c-.16 0-.43.06-.65.29-.22.24-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.44-.59 1.64-1.16.2-.57.2-1.05.14-1.16-.06-.1-.22-.16-.46-.28"/></svg>
+            <span>واتساب مباشر</span>
+        </a>
+        <a href="mailto:alshowr.com@gmail.com?subject=%D8%AA%D9%88%D8%A7%D8%B5%D9%84%20%D9%85%D8%B9%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C" class="contact-btn mail-btn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4-8 5-8-5V6l8 5 8-5z"/></svg>
+            <span>بريد إلكتروني</span>
+        </a>
+    </div>
 
     <!-- المحتوى الرئيسي -->
     <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1 space-y-12">
