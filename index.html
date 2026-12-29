@@ -1516,10 +1516,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       var inst = document.createElement('button');
       inst.type = 'button'; inst.id = 'installBtn';
-      inst.className = 'action-btn hidden';
+      inst.className = 'action-btn';
       inst.textContent = 'تثبيت التطبيق';
+      inst.title = 'ثبّت بوابة جميل على الشاشة الرئيسية كتطبيق';
       inst.addEventListener('click', function () {
-        if (!deferredInstall) { showToast('افتح قائمة المتصفح ← تثبيت التطبيق'); return; }
+        if (!deferredInstall) {
+          showToast('للثبيت: افتح قائمة Chrome (⋮) ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» — وإذا لم تظهر، تصفّح الموقع دقيقتين ثم جرّب مجدداً');
+          return;
+        }
         deferredInstall.prompt();
         deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); });
       });
