@@ -1116,8 +1116,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
             localStorage.setItem('jameel_theme', isDark ? 'dark' : 'light');
         }
 
+        // انتقال هادئ عند التبديل بين الليلي والنهاري (View Transition) إن دعمه المتصفح
+        function toggleThemeSmooth(applyThemeFn) {
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (typeof document.startViewTransition === 'function' && !prefersReduced) {
+                try {
+                    const transition = document.startViewTransition(() => applyThemeFn());
+                    if (transition && transition.finished) transition.finished.catch(() => {});
+                    return;
+                } catch (e) { /* المتابعة بالتبديل المباشر أسفله */ }
+            }
+            applyThemeFn();
+        }
+
         themeToggle.addEventListener('click', () => {
-            applyTheme(!htmlEl.classList.contains('dark'));
+            toggleThemeSmooth(() => applyTheme(!htmlEl.classList.contains('dark')));
         });
 
         // الساعة الحية بالعربية
