@@ -234,9 +234,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
         #themeToggle{border-radius:999px}
         #tagFilterBar{margin-top:14px}
         @media(max-width:767px){.hdr-tools-row{justify-content:center}.hdr-tools-row .action-btn{flex:1 1 40%;justify-content:center}}
+        /* ===== الإطار الملون الحي حول حواف الصفحة ===== */
+        @property --edge-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+        .live-edge-frame{position:fixed;inset:0;padding:2.5px;border-radius:0;pointer-events:none;z-index:9990;background:conic-gradient(from var(--edge-angle,0deg),#38bdf8,#818cf8,#22d3ee,#a855f7,#38bdf8);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;opacity:.72;filter:drop-shadow(0 0 10px rgba(56,189,248,.25));transition:opacity .25s ease}
+        .live-edge-frame.is-paused{opacity:0}
+        @media (prefers-reduced-motion: reduce){.live-edge-frame{display:none!important}}
+        @media (max-width:768px){.live-edge-frame{padding:1.5px;opacity:.48;filter:none}}
+        .edge-toggle-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid #e2e8f0;color:#334155;font-weight:700;font-size:12px;cursor:pointer;transition:transform .15s ease,background .15s ease}
+        .dark .edge-toggle-btn{background:rgba(30,41,59,.85);border-color:#334155;color:#e2e8f0}
+        .edge-toggle-btn:hover{transform:scale(1.05)}
+        .edge-toggle-btn:active{transform:scale(.97)}
+        .edge-toggle-btn:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
     </style>
 </head>
 <body class="bg-mesh-dark text-slate-100 min-h-screen flex flex-col selection:bg-sky-500 selection:text-white" id="pageBody">
+
+    <!-- الإطار الملون الحي حول حواف الصفحة -->
+    <div class="live-edge-frame" id="liveEdgeFrame" aria-hidden="true"></div>
 
     <!-- قطة الكمبيوتر (تتبّع عيناها ورأسها الفأرة) — تظهر على الكمبيوتر فقط -->
     <div class="top-cat-widget" id="topCat" aria-hidden="true">
@@ -456,6 +470,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
                 </a>
             </div>
+
+            <!-- زر تشغيل/إيقاف الإطار الحي -->
+            <button type="button" id="toggleEdgeBtn" class="edge-toggle-btn" aria-pressed="true" title="تشغيل أو إيقاف الإطار الملون الحي حول حواف الصفحة">
+                إطار حي: مفعل
+            </button>
         </div>
     </footer>
 
@@ -3693,6 +3712,46 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 navigator.serviceWorker.register('./sw.js').catch(function () {});
             });
         }
+    </script>
+    <script>
+        // الإطار الملون الحي حول حواف الصفحة (حركة ناعمة + حفظ الحالة + احترام تقليل الحركة)
+        (() => {
+            const frame = document.getElementById('liveEdgeFrame');
+            if (!frame) return;
+            const STORAGE_KEY = 'jameel_live_edge_enabled';
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            let enabled = true;
+            try { enabled = localStorage.getItem(STORAGE_KEY) !== 'false'; } catch (e) {}
+            if (reducedMotion) enabled = false;
+            let angle = 0;
+            let rafId = null;
+            const applyState = () => {
+                frame.classList.toggle('is-paused', !enabled);
+                const btn = document.getElementById('toggleEdgeBtn');
+                if (btn) {
+                    btn.setAttribute('aria-pressed', String(enabled));
+                    btn.textContent = enabled ? 'إطار حي: مفعل' : 'إطار حي: متوقف';
+                }
+            };
+            const step = () => {
+                if (enabled && !document.hidden) {
+                    angle = (angle + 0.35) % 360;
+                    frame.style.setProperty('--edge-angle', angle + 'deg');
+                }
+                rafId = requestAnimationFrame(step);
+            };
+            window.toggleLiveEdgeFrame = () => {
+                enabled = !enabled;
+                try { localStorage.setItem(STORAGE_KEY, String(enabled)); } catch (e) {}
+                applyState();
+            };
+            document.addEventListener('click', (e) => {
+                if (e.target.closest && e.target.closest('#toggleEdgeBtn')) window.toggleLiveEdgeFrame();
+            });
+            applyState();
+            rafId = requestAnimationFrame(step);
+            window.addEventListener('beforeunload', () => { if (rafId) cancelAnimationFrame(rafId); });
+        })();
     </script>
 </body>
 </html>
