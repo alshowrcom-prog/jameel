@@ -206,6 +206,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
         .fb-btn{background:#1877f2;box-shadow:0 6px 18px rgba(24,119,242,.28)}
         .ig-btn{background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af,#515bd4);box-shadow:0 6px 18px rgba(221,42,123,.28)}
         @media(max-width:480px){.contact-btn{padding:10px 18px;font-size:14px}}
+        /* تنظيم الأعلى: أيقونات تواصل مدمجة في التذييل + إخفاء موثوق + فلاتر في سطر واحد */
+        .hidden{display:none!important}
+        .compact-social{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+        .icon-only{width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;transition:transform .18s ease,filter .18s ease;box-shadow:0 4px 12px rgba(2,6,23,.22)}
+        .icon-only svg{width:18px;height:18px}
+        .icon-only:hover{transform:translateY(-2px);filter:brightness(1.1)}
+        .icon-only:active{transform:scale(.95)}
+        .icon-only:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+        .icon-only.wa{background:#22c55e}
+        .icon-only.mail{background:#0ea5e9}
+        .icon-only.fb{background:#1877f2}
+        .icon-only.ig{background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)}
+        #filterTabs{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        #filterTabs::-webkit-scrollbar{display:none}
+        #filterTabs .filter-btn{flex:0 0 auto}
+        .tag-row{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        .tag-row::-webkit-scrollbar{display:none}
+        .tag-row>*{flex:0 0 auto}
     </style>
 </head>
 <body class="bg-mesh-dark text-slate-100 min-h-screen flex flex-col selection:bg-sky-500 selection:text-white" id="pageBody">
@@ -302,26 +320,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
         </div>
     </header>
-
-    <!-- التواصل المباشر مع جميل الشورى -->
-    <div class="contact-bar" aria-label="التواصل المباشر مع جميل الشورى">
-        <a href="https://api.whatsapp.com/send?phone=963934323808&text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89" target="_blank" rel="noopener noreferrer" class="contact-btn wa-btn">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.83 9.83 0 0 0 12.04 2m0 18.03a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.12.82.83-3.04-.2-.31a8.1 8.1 0 0 1-1.24-4.28c0-4.47 3.64-8.11 8.16-8.11 2.16 0 4.2.84 5.73 2.37a8.06 8.06 0 0 1 2.38 5.74c0 4.47-3.64 8.12-8.11 8.12m4.45-6.08c-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.25-.63.79-.77.96-.14.16-.29.18-.53.06-.25-.12-1.03-.38-1.96-1.21-.73-.65-1.21-1.45-1.36-1.7-.14-.24-.01-.38.11-.5.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.55-.43h-.47c-.16 0-.43.06-.65.29-.22.24-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.44-.59 1.64-1.16.2-.57.2-1.05.14-1.16-.06-.1-.22-.16-.46-.28"/></svg>
-            <span>واتساب مباشر</span>
-        </a>
-        <a href="mailto:alshowr.com@gmail.com?subject=%D8%AA%D9%88%D8%A7%D8%B5%D9%84%20%D9%85%D8%B9%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C" class="contact-btn mail-btn">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4-8 5-8-5V6l8 5 8-5z"/></svg>
-            <span>بريد إلكتروني</span>
-        </a>
-        <a href="https://www.facebook.com/jameel.alshowra?mibextid=ZbWKwL" data-app="facebook" data-url="https://www.facebook.com/jameel.alshowra?mibextid=ZbWKwL" target="_blank" rel="noopener noreferrer" class="contact-btn fb-btn" aria-label="فيسبوك جميل الشورى">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.7v3.2h2.8V22h3z"/></svg>
-            <span>فيسبوك</span>
-        </a>
-        <a href="https://www.instagram.com/jameel_alshowra?fqnt=M3ZtbXQ0c215ejcw" data-app="instagram" data-url="https://www.instagram.com/jameel_alshowra?fqnt=M3ZtbXQ0c215ejcw" target="_blank" rel="noopener noreferrer" class="contact-btn ig-btn" aria-label="إنستغرام جميل الشورى">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
-            <span>إنستغرام</span>
-        </a>
-    </div>
 
     <!-- المحتوى الرئيسي -->
     <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1 space-y-12">
@@ -426,6 +424,22 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <!-- الساعة والتاريخ المباشر -->
             <div class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs sm:text-sm" id="liveClock">
                 جاري تحميل الوقت...
+            </div>
+
+            <!-- التواصل مع جميل الشورى (أيقونات مدمجة) -->
+            <div class="compact-social" aria-label="التواصل مع جميل الشورى">
+                <a href="https://api.whatsapp.com/send?phone=963934323808&text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89" target="_blank" rel="noopener noreferrer" class="icon-only wa" title="واتساب مباشر" aria-label="واتساب مباشر مع جميل الشورى">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.83 9.83 0 0 0 12.04 2m0 18.03a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.12.82.83-3.04-.2-.31a8.1 8.1 0 0 1-1.24-4.28c0-4.47 3.64-8.11 8.16-8.11 2.16 0 4.2.84 5.73 2.37a8.06 8.06 0 0 1 2.38 5.74c0 4.47-3.64 8.12-8.11 8.12m4.45-6.08c-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.25-.63.79-.77.96-.14.16-.29.18-.53.06-.25-.12-1.03-.38-1.96-1.21-.73-.65-1.21-1.45-1.36-1.7-.14-.24-.01-.38.11-.5.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.55-.43h-.47c-.16 0-.43.06-.65.29-.22.24-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.44-.59 1.64-1.16.2-.57.2-1.05.14-1.16-.06-.1-.22-.16-.46-.28"/></svg>
+                </a>
+                <a href="mailto:alshowr.com@gmail.com?subject=%D8%AA%D9%88%D8%A7%D8%B5%D9%84%20%D9%85%D8%B9%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89&body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C" class="icon-only mail" title="بريد إلكتروني" aria-label="البريد الإلكتروني لجميل الشورى">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                </a>
+                <a href="https://www.facebook.com/jameel.alshowra?mibextid=ZbWKwL" data-app="facebook" data-url="https://www.facebook.com/jameel.alshowra?mibextid=ZbWKwL" target="_blank" rel="noopener noreferrer" class="icon-only fb" title="فيسبوك" aria-label="فيسبوك جميل الشورى">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.7v3.2h2.8V22h3z"/></svg>
+                </a>
+                <a href="https://www.instagram.com/jameel_alshowra?fqnt=M3ZtbXQ0c215ejcw" data-app="instagram" data-url="https://www.instagram.com/jameel_alshowra?fqnt=M3ZtbXQ0c215ejcw" target="_blank" rel="noopener noreferrer" class="icon-only ig" title="إنستغرام" aria-label="إنستغرام جميل الشورى">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+                </a>
             </div>
         </div>
     </footer>
@@ -1533,12 +1547,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
     e.preventDefault();
     deferredInstall = e;
     var b = document.getElementById('installBtn');
-    if (b) b.classList.remove('hidden');
+    if (b) { b.classList.remove('hidden'); b.hidden = false; }
   });
   window.addEventListener('appinstalled', function () {
     deferredInstall = null;
     var b = document.getElementById('installBtn');
-    if (b) b.classList.add('hidden');
+    if (b) { b.classList.add('hidden'); b.hidden = true; }
     showToast('تم تثبيت التطبيق ✓');
   });
 
@@ -1548,20 +1562,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
     var themeBtn = document.getElementById('themeToggle');
     var host = themeBtn && themeBtn.parentElement;
     if (host) host.classList.add('hdr-actions');
+    var toolsRow = null;
+    if (host && !document.getElementById('hdrToolsRow')) {
+      toolsRow = document.createElement('div');
+      toolsRow.id = 'hdrToolsRow';
+      toolsRow.className = 'hdr-tools-row';
+      host.parentElement.appendChild(toolsRow);
+    } else if (host) {
+      toolsRow = document.getElementById('hdrToolsRow');
+    }
     if (host && !document.getElementById('addPlatformBtn')) {
       var add = document.createElement('button');
       add.type = 'button'; add.id = 'addPlatformBtn';
       add.className = 'action-btn';
       add.textContent = '+ منصة جديدة';
       add.addEventListener('click', function () { openPlatformModal(null); });
-      host.insertBefore(add, themeBtn);
+      (toolsRow || host).appendChild(add);
 
       var exp = document.createElement('button');
       exp.type = 'button'; exp.id = 'exportBtn';
       exp.className = 'action-btn';
       exp.textContent = 'تصدير JSON';
       exp.addEventListener('click', exportBackup);
-      host.insertBefore(exp, themeBtn);
+      (toolsRow || host).appendChild(exp);
 
       var impLabel = document.createElement('label');
       impLabel.className = 'action-btn imp-label';
@@ -1572,18 +1595,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
       fileInput.accept = 'application/json,.json'; fileInput.className = 'hidden';
       fileInput.addEventListener('change', function () { importBackup(fileInput.files[0]); fileInput.value = ''; });
       impLabel.appendChild(fileInput);
-      host.insertBefore(impLabel, themeBtn);
+      (toolsRow || host).appendChild(impLabel);
 
       var inst = document.createElement('button');
       inst.type = 'button'; inst.id = 'installBtn';
       inst.className = 'action-btn hidden';
+      inst.hidden = true;
       inst.textContent = 'تثبيت التطبيق';
       inst.addEventListener('click', function () {
         if (!deferredInstall) { showToast('افتح قائمة المتصفح ← تثبيت التطبيق'); return; }
         deferredInstall.prompt();
-        deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); });
+        deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); inst.hidden = true; });
       });
-      host.insertBefore(inst, themeBtn);
+      (toolsRow || host).appendChild(inst);
 
       var palBtn = document.createElement('button');
       palBtn.type = 'button'; palBtn.id = 'paletteBtn';
@@ -1591,7 +1615,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       palBtn.textContent = '⌘K الأوامر';
       palBtn.title = 'لوحة الأوامر السريعة (Ctrl+K)';
       palBtn.addEventListener('click', openPalette);
-      host.insertBefore(palBtn, themeBtn);
+      (toolsRow || host).appendChild(palBtn);
     }
 
     // لوحة التركيز والدراسة
@@ -1653,6 +1677,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       "html,body{overflow-x:hidden;max-width:100%}",
       "img,svg,video,canvas{max-width:100%}",
       ".hdr-actions{flex-wrap:wrap;max-width:100%}",
+      ".hidden{display:none!important}",
+      "[hidden]{display:none!important}",
+      ".hdr-tools-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;width:100%;margin-top:10px}",
+      ".hdr-tools-row .action-btn{flex:0 1 auto}",
       "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-actions .action-btn{flex:1 1 auto;justify-content:center;white-space:normal}}",
       ".modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;z-index:80;padding:18px;overflow-y:auto}",
       ".modal-overlay.hidden{display:none}",
