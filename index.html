@@ -2189,11 +2189,264 @@ Check your Browserslist config to be sure that your targets are set up correctly
     }
   }
 
+  // ---------- قائمة جانبية للوصول السريع ----------
+  function setupSideDrawer() {
+    if (document.getElementById('jsSideDrawer')) return;
+    var header = document.querySelector('header');
+    if (!header) return;
+    var footer = document.querySelector('footer');
+    if (footer && !footer.id) footer.id = 'portal-footer';
+
+    var styles = document.createElement('style');
+    styles.id = 'sideDrawerStyles';
+    styles.textContent = [
+      '.drawer-trigger-btn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 50px);right:14px;z-index:10005;display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid rgba(56,189,248,.48);border-radius:14px;background:rgba(15,23,42,.94);color:#f8fafc;font:800 13px Cairo,sans-serif;box-shadow:0 10px 26px rgba(2,6,23,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}',
+      '.drawer-trigger-btn:hover{transform:translateY(-2px);border-color:#38bdf8;box-shadow:0 12px 30px rgba(2,132,199,.28)}',
+      '.drawer-trigger-btn:active,.drawer-close:active,.drawer-tile:active,.drawer-row:active,.drawer-social:active{transform:scale(.97)}',
+      '.drawer-trigger-btn:focus-visible,.js-side-drawer button:focus-visible,.js-side-drawer a:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}',
+      '.drawer-lines{width:17px;height:2px;display:inline-block;flex:none;border-radius:99px;background:currentColor;box-shadow:0 -5px 0 currentColor,0 5px 0 currentColor}',
+      '.drawer-backdrop{position:fixed;inset:0;z-index:10006;background:rgba(2,6,23,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .24s ease}',
+      '.drawer-backdrop.is-visible{opacity:1}',
+      '.js-side-drawer{position:fixed;inset-block:0;right:0;z-index:10007;width:min(390px,90vw);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;color:#0f172a;background:rgba(248,250,252,.97);border-left:1px solid rgba(56,189,248,.26);box-shadow:-20px 0 60px rgba(2,6,23,.34);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);transform:translate3d(105%,0,0);visibility:hidden;pointer-events:none;transition:transform .34s cubic-bezier(.22,1,.36,1),visibility 0s linear .34s}',
+      '.dark .js-side-drawer{color:#f8fafc;background:rgba(10,16,32,.97);border-color:rgba(99,102,241,.35);box-shadow:-20px 0 60px rgba(2,6,23,.58)}',
+      '.js-side-drawer.is-open{transform:translate3d(0,0,0);visibility:visible;pointer-events:auto;transition:transform .34s cubic-bezier(.22,1,.36,1),visibility 0s}',
+      '.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) 18px 14px;border-bottom:1px solid rgba(148,163,184,.2)}',
+      '.drawer-brand{display:flex;align-items:center;gap:11px;min-width:0}',
+      '.drawer-brand-mark{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:13px;color:#fff;font-size:15px;font-weight:900;letter-spacing:-1px;background:linear-gradient(135deg,#0284c7,#6366f1);box-shadow:0 0 20px rgba(56,189,248,.3)}',
+      '.drawer-brand strong{display:block;font-size:15px;line-height:1.35}',
+      '.drawer-brand small{display:block;margin-top:2px;color:#64748b;font-size:11px}',
+      '.dark .drawer-brand small{color:#94a3b8}',
+      '.drawer-close{width:38px;height:38px;flex:none;border:1px solid rgba(148,163,184,.3);border-radius:12px;background:rgba(148,163,184,.12);color:inherit;font:700 23px/1 Cairo,sans-serif;cursor:pointer;transition:transform .18s ease,background .18s ease}',
+      '.drawer-close:hover{background:rgba(56,189,248,.16)}',
+      '.drawer-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:15px 18px 18px;display:flex;flex-direction:column;gap:19px}',
+      '.drawer-section h3{margin:0 0 9px;color:#64748b;font-size:11px;font-weight:900;letter-spacing:.04em}',
+      '.dark .drawer-section h3{color:#94a3b8}',
+      '.drawer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+      '.drawer-tile,.drawer-row{min-width:0;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.58);color:inherit;font-family:Cairo,sans-serif;cursor:pointer;transition:transform .16s ease,border-color .16s ease,background .16s ease}',
+      '.dark .drawer-tile,.dark .drawer-row{background:rgba(30,41,59,.62);border-color:rgba(100,116,139,.27)}',
+      '.drawer-tile{min-height:68px;padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:right}',
+      '.drawer-tile:hover,.drawer-row:hover{border-color:rgba(56,189,248,.58);background:rgba(56,189,248,.1)}',
+      '.drawer-tile span{font-size:13px;font-weight:800}',
+      '.drawer-tile small,.drawer-tile kbd{color:#0284c7;font-size:10px;font-weight:800}',
+      '.dark .drawer-tile small,.dark .drawer-tile kbd{color:#7dd3fc}',
+      '.drawer-tile kbd,.drawer-foot kbd{padding:1px 6px;border:1px solid rgba(148,163,184,.32);border-radius:6px;font-family:inherit}',
+      '.drawer-list{display:flex;flex-direction:column;gap:6px}',
+      '.drawer-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;text-align:right;font-size:12px;font-weight:800}',
+      '.drawer-badge{flex:none;padding:3px 8px;border-radius:999px;background:rgba(56,189,248,.14);color:#0369a1;font-size:10px;font-weight:900}',
+      '.dark .drawer-badge{color:#7dd3fc}',
+      '.drawer-socials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
+      '.drawer-social{min-height:40px;padding:9px 7px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;text-align:center;font-size:11px;font-weight:900;transition:transform .16s ease,filter .16s ease}',
+      '.drawer-social:hover{filter:brightness(1.08);transform:translateY(-1px)}',
+      '.drawer-social.wa{background:#16a34a}.drawer-social.mail{background:#0284c7}.drawer-social.fb{background:#1877f2}.drawer-social.ig{background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)}.drawer-social.tg{background:#229ed9}',
+      '.drawer-nav{display:flex;flex-direction:column;gap:5px}',
+      '.drawer-nav a{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;color:inherit;text-decoration:none;font-size:12px;font-weight:800;transition:background .16s ease,color .16s ease}',
+      '.drawer-nav a:hover{background:rgba(56,189,248,.12);color:#0284c7}',
+      '.dark .drawer-nav a:hover{color:#7dd3fc}',
+      '.drawer-foot{padding:11px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(148,163,184,.2);color:#64748b;text-align:center;font-size:10px}',
+      '.dark .drawer-foot{color:#94a3b8}',
+      'html.drawer-open,body.drawer-open{overflow:hidden!important}',
+      '@media(max-width:767px){header{padding-top:calc(4rem + env(safe-area-inset-top,0px))!important}.drawer-trigger-btn{right:12px;padding:9px 12px}.drawer-body{padding-inline:14px}.drawer-head{padding-inline:14px}}',
+      '@media(prefers-reduced-motion:reduce){.drawer-trigger-btn,.drawer-backdrop,.js-side-drawer,.drawer-tile,.drawer-row,.drawer-social,.drawer-nav a{transition:none!important}}'
+    ].join('\n');
+    document.head.appendChild(styles);
+
+    var openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.id = 'openSideDrawerBtn';
+    openBtn.className = 'drawer-trigger-btn';
+    openBtn.setAttribute('aria-label', 'فتح قائمة الاختصارات والأدوات');
+    openBtn.setAttribute('aria-controls', 'jsSideDrawer');
+    openBtn.setAttribute('aria-expanded', 'false');
+    openBtn.innerHTML = '<span class="drawer-lines" aria-hidden="true"></span><span>القائمة</span>';
+    document.body.appendChild(openBtn);
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'drawer-backdrop';
+    backdrop.id = 'jsDrawerBackdrop';
+    backdrop.hidden = true;
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(backdrop);
+
+    var drawer = document.createElement('aside');
+    drawer.className = 'js-side-drawer';
+    drawer.id = 'jsSideDrawer';
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+    drawer.setAttribute('aria-labelledby', 'drawerTitle');
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.setAttribute('tabindex', '-1');
+    drawer.inert = true;
+    drawer.innerHTML =
+      '<div class="drawer-head"><div class="drawer-brand"><span class="drawer-brand-mark" aria-hidden="true">JS</span><div><strong id="drawerTitle">جميل الشورى</strong><small>اختصارات الدراسة والتحكم والتواصل</small></div></div><button type="button" id="closeSideDrawerBtn" class="drawer-close" aria-label="إغلاق القائمة">×</button></div>' +
+      '<div class="drawer-body">' +
+        '<section class="drawer-section" aria-labelledby="drawerShortcutsTitle"><h3 id="drawerShortcutsTitle">اختصارات سريعة</h3><div class="drawer-grid">' +
+          '<button type="button" class="drawer-tile" data-drawer-action="focus-search"><span>بحث ذكي</span><kbd>/</kbd></button>' +
+          '<button type="button" class="drawer-tile" data-drawer-action="open-palette"><span>لوحة الأوامر</span><kbd>Ctrl+K</kbd></button>' +
+          '<button type="button" class="drawer-tile" data-drawer-action="toggle-study"><span>وضع التركيز</span><small id="drawerFocusState">Alt+M</small></button>' +
+          '<button type="button" class="drawer-tile" data-drawer-action="toggle-pomo"><span>مؤقت بومودورو</span><small id="drawerPomoState">25:00 · جاهز</small></button>' +
+          '<button type="button" class="drawer-tile" data-drawer-action="focus-notes"><span>المفكرة السريعة</span><small>حفظ تلقائي</small></button>' +
+        '</div></section>' +
+        '<section class="drawer-section" aria-labelledby="drawerControlsTitle"><h3 id="drawerControlsTitle">أدوات التحكم</h3><div class="drawer-list">' +
+          '<button type="button" class="drawer-row" data-drawer-action="toggle-edge"><span>الإطار الملون الحي</span><span class="drawer-badge" id="drawerEdgeBadge">مفعّل</span></button>' +
+          '<button type="button" class="drawer-row" data-drawer-action="toggle-theme"><span>تبديل المظهر</span><span class="drawer-badge" id="drawerThemeBadge">ليلي</span></button>' +
+          '<button type="button" class="drawer-row" data-drawer-action="export-notes"><span>تنزيل ملاحظات المحاضرة</span><span class="drawer-badge">TXT</span></button>' +
+          '<button type="button" class="drawer-row" data-drawer-action="copy-email"><span>نسخ البريد الإلكتروني</span><span class="drawer-badge">نسخ</span></button>' +
+          '<button type="button" class="drawer-row" data-drawer-action="copy-phone"><span>نسخ الرقم 0934323808</span><span class="drawer-badge">نسخ</span></button>' +
+        '</div></section>' +
+        '<section class="drawer-section" aria-labelledby="drawerContactTitle"><h3 id="drawerContactTitle">تواصل مباشر</h3><div class="drawer-socials">' +
+          '<a class="drawer-social wa" href="https://api.whatsapp.com/send?phone=963934323808&text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89" target="_blank" rel="noopener noreferrer" data-no-smart aria-label="واتساب جميل الشورى">واتساب</a>' +
+          '<a class="drawer-social tg" href="https://t.me/+963934323808" target="_blank" rel="noopener noreferrer" data-no-smart aria-label="تليغرام جميل الشورى">تليغرام</a>' +
+          '<a class="drawer-social mail" href="mailto:alshowr.com@gmail.com?subject=%D8%AA%D9%88%D8%A7%D8%B5%D9%84%20%D9%85%D8%B9%20%D8%AC%D9%85%D9%8A%D9%84%20%D8%A7%D9%84%D8%B4%D9%88%D8%B1%D9%89" data-no-smart aria-label="البريد الإلكتروني لجميل الشورى">البريد</a>' +
+          '<a class="drawer-social fb" href="https://www.facebook.com/jameel.alshowra?mibextid=ZbWKwL" target="_blank" rel="noopener noreferrer" data-no-smart aria-label="فيسبوك جميل الشورى">فيسبوك</a>' +
+          '<a class="drawer-social ig" href="https://www.instagram.com/jameel_alshowra?fqnt=M3ZtbXQ0c215ejcw" target="_blank" rel="noopener noreferrer" data-no-smart aria-label="إنستغرام جميل الشورى">إنستغرام</a>' +
+        '</div></section>' +
+        '<section class="drawer-section" aria-labelledby="drawerNavTitle"><h3 id="drawerNavTitle">التنقل في البوابة</h3><nav class="drawer-nav" aria-label="أقسام البوابة">' +
+          '<a href="#aiSection" data-drawer-close>المنصات <span aria-hidden="true">↗</span></a>' +
+          '<a href="#focusPanel" data-drawer-close>مؤقت الدراسة والمفكرة <span aria-hidden="true">↗</span></a>' +
+          '<a href="#portal-footer" data-drawer-close>التذييل والإحصاءات <span aria-hidden="true">↗</span></a>' +
+        '</nav></section>' +
+      '</div><div class="drawer-foot">تظل كل الاختصارات والأدوات على بُعد نقرة واحدة من أعلى اليمين. · <kbd>Esc</kbd> للإغلاق</div>';
+    document.body.appendChild(drawer);
+
+    var closeBtn = drawer.querySelector('#closeSideDrawerBtn');
+    var lastFocus = null;
+    var scrollY = 0;
+    var isOpen = false;
+    function syncDrawerBadges() {
+      var time = document.getElementById('pomoTime');
+      var toggle = document.getElementById('pomoToggle');
+      var timerState = drawer.querySelector('#drawerPomoState');
+      if (timerState) {
+        var running = !!(toggle && /إيقاف/.test(toggle.textContent));
+        timerState.textContent = (time ? time.textContent : '25:00') + (running ? ' · يعمل' : ' · متوقف مؤقتاً');
+      }
+      var edgeBadge = drawer.querySelector('#drawerEdgeBadge');
+      var edge = document.getElementById('liveEdgeFrame');
+      if (edgeBadge) {
+        edgeBadge.textContent = document.body.classList.contains('eco-mode') ? 'التوفير مفعّل' : (edge && edge.classList.contains('is-paused') ? 'متوقف' : 'مفعّل');
+      }
+      var themeBadge = drawer.querySelector('#drawerThemeBadge');
+      if (themeBadge) themeBadge.textContent = document.documentElement.classList.contains('dark') ? 'ليلي' : 'نهاري';
+      var focusBtn = document.getElementById('minimalBtn');
+      var focusBadge = drawer.querySelector('#drawerFocusState');
+      if (focusBadge) focusBadge.textContent = focusBtn && focusBtn.classList.contains('active') ? 'مفعّل' : 'Alt+M';
+    }
+    function openDrawer() {
+      if (isOpen) return;
+      isOpen = true;
+      lastFocus = document.activeElement;
+      scrollY = window.scrollY || window.pageYOffset || 0;
+      document.documentElement.classList.add('drawer-open');
+      document.body.classList.add('drawer-open');
+      backdrop.hidden = false;
+      backdrop.setAttribute('aria-hidden', 'false');
+      drawer.inert = false;
+      drawer.setAttribute('aria-hidden', 'false');
+      openBtn.setAttribute('aria-expanded', 'true');
+      syncDrawerBadges();
+      requestAnimationFrame(function () {
+        backdrop.classList.add('is-visible');
+        drawer.classList.add('is-open');
+        closeBtn.focus();
+      });
+    }
+    function closeDrawer(restoreFocus) {
+      if (!isOpen) return;
+      isOpen = false;
+      drawer.classList.remove('is-open');
+      backdrop.classList.remove('is-visible');
+      drawer.inert = true;
+      drawer.setAttribute('aria-hidden', 'true');
+      backdrop.setAttribute('aria-hidden', 'true');
+      openBtn.setAttribute('aria-expanded', 'false');
+      document.documentElement.classList.remove('drawer-open');
+      document.body.classList.remove('drawer-open');
+      window.scrollTo(0, scrollY);
+      window.setTimeout(function () { if (!isOpen) backdrop.hidden = true; }, 360);
+      if (restoreFocus !== false && lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    openBtn.addEventListener('click', openDrawer);
+    closeBtn.addEventListener('click', function () { closeDrawer(true); });
+    backdrop.addEventListener('click', function () { closeDrawer(true); });
+    drawer.addEventListener('click', function (event) {
+      var navLink = event.target.closest('[data-drawer-close]');
+      if (navLink) { closeDrawer(false); return; }
+      var actionBtn = event.target.closest('[data-drawer-action]');
+      if (!actionBtn) return;
+      var action = actionBtn.getAttribute('data-drawer-action');
+      if (action === 'focus-search') {
+        closeDrawer(false);
+        var search = document.getElementById('searchInput');
+        if (search) { search.focus(); search.select(); }
+      } else if (action === 'open-palette') {
+        closeDrawer(false);
+        if (typeof openPalette === 'function') openPalette();
+        else { var paletteBtn = document.getElementById('paletteBtn'); if (paletteBtn) paletteBtn.click(); }
+      } else if (action === 'toggle-study') {
+        var minimalBtn = document.getElementById('minimalBtn');
+        if (minimalBtn) minimalBtn.click();
+        else { var study = document.getElementById('focusPanel'); if (study) study.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        syncDrawerBadges();
+      } else if (action === 'toggle-pomo') {
+        var pomoBtn = document.getElementById('pomoToggle'); if (pomoBtn) pomoBtn.click();
+        syncDrawerBadges();
+      } else if (action === 'focus-notes') {
+        closeDrawer(false);
+        var studyPanel = document.getElementById('focusPanel');
+        if (studyPanel) studyPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.setTimeout(function () { var scratchpad = document.getElementById('scratchpad'); if (scratchpad) scratchpad.focus({ preventScroll: true }); }, 360);
+      } else if (action === 'toggle-edge') {
+        if (typeof window.toggleLiveEdgeFrame === 'function') window.toggleLiveEdgeFrame();
+        syncDrawerBadges();
+      } else if (action === 'toggle-theme') {
+        var theme = document.getElementById('themeToggle'); if (theme) theme.click();
+        window.setTimeout(syncDrawerBadges, 50);
+      } else if (action === 'export-notes') {
+        var pad = document.getElementById('scratchpad');
+        var text = pad ? pad.value : (localStorage.getItem(NOTE_KEY) || '');
+        var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'ملاحظات-جميل-' + new Date().toISOString().slice(0, 10) + '.txt';
+        document.body.appendChild(link); link.click(); link.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 1200);
+        showToast(text ? 'تم تنزيل ملاحظاتك ✓' : 'نُزّلت الملاحظات — لا توجد مسودة محفوظة بعد');
+      } else if (action === 'copy-email' || action === 'copy-phone') {
+        var value = action === 'copy-email' ? 'alshowr.com@gmail.com' : '0934323808';
+        copyText(value).then(function () { showToast(action === 'copy-email' ? 'تم نسخ البريد الإلكتروني ✓' : 'تم نسخ الرقم 0934323808 ✓'); });
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (!isOpen) return;
+      if (event.key === 'Escape') {
+        event.preventDefault(); event.stopPropagation(); closeDrawer(true); return;
+      }
+      if (event.key !== 'Tab') return;
+      var focusables = Array.prototype.slice.call(drawer.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(function (el) { return !el.hidden && el.getClientRects().length; });
+      if (!focusables.length) { event.preventDefault(); drawer.focus(); return; }
+      var first = focusables[0], last = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === drawer)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }, true);
+
+    var timer = document.getElementById('pomoTime');
+    if (timer && window.MutationObserver) new MutationObserver(syncDrawerBadges).observe(timer, { childList: true, characterData: true, subtree: true });
+    var themeObserver = new MutationObserver(syncDrawerBadges);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    ['pomoToggle', 'pomoReset', 'toggleEdgeBtn', 'minimalBtn', 'themeToggle'].forEach(function (id) {
+      var control = document.getElementById(id);
+      if (control) control.addEventListener('click', function () { window.setTimeout(syncDrawerBadges, 30); });
+    });
+    syncDrawerBadges();
+  }
+
   // ---------- إقلاع ----------
   function init() {
     ensureToast();
     injectStyles();
     injectUI();
+    setupSideDrawer();
     mergePlatforms();
     setupSmartSearch();
     enhanceCards();
@@ -2217,7 +2470,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-
 </script>
     <script>
 // ============================================================
