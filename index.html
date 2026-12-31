@@ -316,10 +316,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         <p style="margin:2px 0 0;opacity:.75;font-size:14px;" class="text-slate-600 dark:text-slate-300 font-medium">بوابة الذكاء الاصطناعي والتواصل الاجتماعي</p>
                     </div>
                 </div>
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400 dark:text-sky-300 text-xs font-semibold mb-3">
+                <div class="brand-status inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-400 dark:text-sky-300 text-xs font-semibold mb-3">
                     <span>وصول مباشر وسريع</span>
                     <span>•</span>
-                    <span>نسخة 2026</span>
+                    <span>نسخة 2027</span>
                 </div>
             </div>
 
@@ -2126,7 +2126,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".hdr-tools-row .action-btn{flex:0 1 auto}",
       ".hdr-tools-row #installBtn{background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(2,132,199,.3);font-weight:800}",
       "@media(max-width:767px){.hdr-tools-row #installBtn{grid-column:1/-1}}",
-      "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-tools-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:initial;gap:8px;margin-top:12px;padding:8px}.hdr-tools-row .action-btn{flex:initial;width:100%;min-width:0;min-height:40px;justify-content:center;padding:9px 10px;font-size:12px}header>div:first-child{gap:12px!important}.brand-row{flex-direction:row;text-align:right;gap:10px}.brand-text{text-align:right}.brand-logo{width:48px;height:48px}header .brand-text h1{font-size:clamp(1.9rem,7vw,2.35rem)!important;line-height:1.2}header .brand-text p{font-size:12px!important}#searchBar{margin-top:12px!important}}",
+      "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-tools-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:initial;gap:8px;margin-top:12px;padding:8px}.hdr-tools-row .action-btn{flex:initial;width:100%;min-width:0;min-height:40px;justify-content:center;padding:9px 10px;font-size:12px}header>div:first-child{gap:12px!important}.brand-row{flex-direction:column;text-align:center;gap:8px}.brand-text{text-align:center}.brand-logo{width:56px;height:56px}header .brand-text h1{font-size:clamp(1.9rem,7vw,2.35rem)!important;line-height:1.2}header .brand-text p{font-size:14px!important}header .brand-status{font-size:13px!important}#searchBar{margin-top:12px!important}}",
       ".modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;z-index:80;padding:18px;overflow-y:auto}",
       ".modal-overlay.hidden{display:none}",
       ".modal-box{margin-top:6vh;width:100%;max-width:480px;background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(2,6,23,.35)}",
@@ -2663,7 +2663,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     }
     var spans = document.querySelectorAll('header span');
     spans.forEach(function (s) {
-      if (s.textContent.indexOf('نسخة 2026') !== -1 && !s.querySelector('.live-dot')) {
+      if (s.textContent.indexOf('نسخة 2027') !== -1 && !s.querySelector('.live-dot')) {
         var d2 = document.createElement('span');
         d2.className = 'live-dot';
         s.insertBefore(d2, s.firstChild);
@@ -3197,7 +3197,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     bar.id = 'workspaceBar';
     bar.className = 'workspace-bar';
     bar.innerHTML =
-      '<span class="ws-title">🚀 فتح سريع:</span>' +
+      '<span class="ws-title"><span class="ws-icon" aria-hidden="true">🚀</span> فتح سريع:</span>' +
       '<button type="button" class="ws-btn" data-group="ai" data-title="أدوات الذكاء الاصطناعي">فتح أدوات الذكاء الاصطناعي</button>' +
       '<button type="button" class="ws-btn" data-group="study" data-title="جلسة الدراسة">جلسة الدراسة</button>' +
       '<button type="button" class="ws-btn" data-group="daily" data-title="منصاتي اليومية">منصاتي اليومية</button>' +
@@ -3605,7 +3605,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       /* شريط تقدم التمرير يبقى يعمل في الحالتين (مع التوفير وبدونه) بطلب المستخدم */
       "body.eco-mode .live-dot{animation:none!important}",
       "body.eco-mode .filter-btn,body.eco-mode .ws-btn,body.eco-mode .up-btn{transition:none!important}",
-      "body.minimal-mode .upgrade-bar,body.minimal-mode .collections-wrap{display:none!important}"
+      "body.minimal-mode .upgrade-bar,body.minimal-mode .collections-wrap{display:none!important}",
+      "@media(max-width:639px){main>section h2{font-size:22px!important}.platform-card h3,.bento-card h3{font-size:17px!important}.platform-card p,.bento-card p{font-size:15px!important}.bento-meta{font-size:13px!important}.platform-card .text-xs,.bento-card .text-xs{font-size:13px!important}}",
+      "@media(max-width:639px){.workspace-bar .ws-title,.upgrade-bar .ws-title{font-size:15px!important}.workspace-bar .ws-icon{font-size:22px!important;vertical-align:middle}.ws-btn,.up-btn,#filterTabs .filter-btn,.tag-chip,.action-btn,.view-btn,.acct-btn,.popup-btn,.sc-toggle{font-size:14px!important}.tag-filter-bar .tf-label,.micro-tag,.last-visit,.acct-badge,.health-meta,.coll-count{font-size:12px!important}.kbd{font-size:13px!important}.coll-title{font-size:16px!important}.coll-item,.ws-link{font-size:15px!important}#searchInput{font-size:15px!important}#liveClock{font-size:14px!important}}"
     ].join('\n');
     document.head.appendChild(st);
   }
