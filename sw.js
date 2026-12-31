@@ -1,4 +1,4 @@
-const CACHE = 'jameel-portal-v27';
+const CACHE = 'jameel-portal-v28';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png', './logo.svg'];
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
