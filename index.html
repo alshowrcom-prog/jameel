@@ -4353,11 +4353,75 @@ Check your Browserslist config to be sure that your targets are set up correctly
         })();
     </script>
     <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('./sw.js').catch(function () {});
+        (function () {
+            if (!('serviceWorker' in navigator)) return;
+            var wasControlled = !!navigator.serviceWorker.controller;
+            var reloading = false;
+            var notice = null;
+            var dismissedWorker = null;
+            function showUpdateNotice(registration) {
+                var waiting = registration.waiting;
+                if (!waiting || !navigator.serviceWorker.controller || notice || waiting === dismissedWorker) return;
+                if (!document.getElementById('pwaUpdateNoticeStyles')) {
+                    var style = document.createElement('style');
+                    style.id = 'pwaUpdateNoticeStyles';
+                    style.textContent = '#pwaUpdateNotice{position:fixed;z-index:2147483000;right:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(50%);width:min(460px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:1px solid rgba(56,189,248,.45);border-radius:18px;background:rgba(15,23,42,.96);color:#f8fafc;box-shadow:0 18px 48px rgba(2,6,23,.35);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:600 14px/1.5 Cairo, sans-serif;direction:rtl;animation:pwaUpdateIn .28s ease-out}#pwaUpdateNotice .pwa-update-copy{flex:1;min-width:0}#pwaUpdateNotice .pwa-update-title{display:block;font-weight:800}#pwaUpdateNotice .pwa-update-subtitle{display:block;color:#cbd5e1;font-size:12px;margin-top:2px}#pwaUpdateNotice .pwa-update-actions{display:flex;align-items:center;gap:7px;flex:none}#pwaUpdateNotice button{font:inherit;cursor:pointer;border:0;border-radius:11px;padding:8px 11px;white-space:nowrap}#pwaUpdateNotice .pwa-update-now{color:#fff;font-weight:800;background:linear-gradient(120deg,#0284c7,#4f46e5);box-shadow:0 5px 16px rgba(56,189,248,.24)}#pwaUpdateNotice .pwa-update-later{color:#cbd5e1;background:rgba(148,163,184,.15)}#pwaUpdateNotice button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}#pwaUpdateNotice button:disabled{opacity:.7;cursor:wait}@keyframes pwaUpdateIn{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}@media(max-width:430px){#pwaUpdateNotice{align-items:flex-start;gap:8px;padding:11px}#pwaUpdateNotice .pwa-update-actions{flex-direction:column;align-items:stretch}#pwaUpdateNotice button{padding:7px 9px;font-size:12px}}@media(prefers-reduced-motion:reduce){#pwaUpdateNotice{animation:none}}';
+                    document.head.appendChild(style);
+                }
+                notice = document.createElement('div');
+                notice.id = 'pwaUpdateNotice';
+                notice.setAttribute('role', 'status');
+                notice.setAttribute('aria-live', 'polite');
+                var copy = document.createElement('div');
+                copy.className = 'pwa-update-copy';
+                var title = document.createElement('span');
+                title.className = 'pwa-update-title';
+                title.textContent = 'يتوفر تحديث جديد للبوابة';
+                var subtitle = document.createElement('span');
+                subtitle.className = 'pwa-update-subtitle';
+                subtitle.textContent = 'حدّث الصفحة لتحصل على أحدث الميزات.';
+                copy.append(title, subtitle);
+                var actions = document.createElement('div');
+                actions.className = 'pwa-update-actions';
+                var update = document.createElement('button');
+                update.type = 'button'; update.className = 'pwa-update-now';
+                update.textContent = 'انقر للتحديث';
+                update.addEventListener('click', function () {
+                    if (!registration.waiting) return;
+                    update.disabled = true;
+                    update.textContent = 'جارٍ التحديث…';
+                    registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+                });
+                var later = document.createElement('button');
+                later.type = 'button'; later.className = 'pwa-update-later';
+                later.textContent = 'لاحقاً';
+                later.addEventListener('click', function () {
+                    dismissedWorker = registration.waiting;
+                    notice.remove(); notice = null;
+                });
+                actions.append(update, later);
+                notice.append(copy, actions);
+                document.body.appendChild(notice);
+            }
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (!wasControlled || reloading) return;
+                reloading = true;
+                window.location.reload();
             });
-        }
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('./sw.js').then(function (registration) {
+                    if (registration.waiting) showUpdateNotice(registration);
+                    registration.addEventListener('updatefound', function () {
+                        var installing = registration.installing;
+                        if (!installing) return;
+                        installing.addEventListener('statechange', function () {
+                            if (installing.state === 'installed' && navigator.serviceWorker.controller) showUpdateNotice(registration);
+                        });
+                    });
+                    registration.update().catch(function () {});
+                }).catch(function () {});
+            });
+        })();
     </script>
     <script>
         // الإطار الملون الحي حول حواف الصفحة (حركة ناعمة + حفظ الحالة + احترام تقليل الحركة)
