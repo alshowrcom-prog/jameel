@@ -2115,7 +2115,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".hdr-tools-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:18px;padding:10px;border-radius:20px;background:rgba(255,255,255,.65);border:1px solid rgba(226,232,240,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(2,6,23,.06)}",
       ".dark .hdr-tools-row{background:rgba(15,23,42,.55);border-color:rgba(51,65,85,.8)}",
       ".hdr-tools-row .action-btn{flex:0 1 auto}",
-      "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-tools-row{justify-content:center}.hdr-tools-row .action-btn{flex:1 1 40%;justify-content:center}}",
+      "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-tools-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:initial;gap:8px;margin-top:12px;padding:8px}.hdr-tools-row .action-btn{flex:initial;width:100%;min-width:0;min-height:40px;justify-content:center;padding:9px 10px;font-size:12px}header>div:first-child{gap:12px!important}.brand-row{flex-direction:row;text-align:right;gap:10px}.brand-text{text-align:right}.brand-logo{width:48px;height:48px}header .brand-text h1{font-size:clamp(1.9rem,7vw,2.35rem)!important;line-height:1.2}header .brand-text p{font-size:12px!important}#searchBar{margin-top:12px!important}}",
       ".modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;z-index:80;padding:18px;overflow-y:auto}",
       ".modal-overlay.hidden{display:none}",
       ".modal-box{margin-top:6vh;width:100%;max-width:480px;background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(2,6,23,.35)}",
@@ -2248,6 +2248,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       '.drawer-section h3{margin:0 0 9px;color:#64748b;font-size:11px;font-weight:900;letter-spacing:.04em}',
       '.dark .drawer-section h3{color:#94a3b8}',
       '.drawer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+      '.drawer-management{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+      '.drawer-management .action-btn{width:100%;min-height:42px;justify-content:center;padding:9px 8px;font-size:12px;white-space:normal}',
+      '.drawer-management #installBtn{grid-column:1/-1}',
       '.drawer-tile,.drawer-row{min-width:0;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.58);color:inherit;font-family:Cairo,sans-serif;cursor:pointer;transition:transform .16s ease,border-color .16s ease,background .16s ease}',
       '.dark .drawer-tile,.dark .drawer-row{background:rgba(30,41,59,.62);border-color:rgba(100,116,139,.27)}',
       '.drawer-tile{min-height:68px;padding:10px 12px;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:right}',
@@ -2312,6 +2315,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           '<button type="button" class="drawer-tile" data-drawer-action="toggle-pomo"><span>مؤقت بومودورو</span><small id="drawerPomoState">25:00 · جاهز</small></button>' +
           '<button type="button" class="drawer-tile" data-drawer-action="focus-notes"><span>المفكرة السريعة</span><small>حفظ تلقائي</small></button>' +
         '</div></section>' +
+        '<section class="drawer-section" aria-labelledby="drawerManageTitle"><h3 id="drawerManageTitle">إدارة البوابة</h3><div class="drawer-management" id="drawerManagement"></div></section>' +
         '<section class="drawer-section" aria-labelledby="drawerControlsTitle"><h3 id="drawerControlsTitle">أدوات التحكم</h3><div class="drawer-list">' +
           '<button type="button" class="drawer-row" data-drawer-action="toggle-edge"><span>الإطار الملون الحي</span><span class="drawer-badge" id="drawerEdgeBadge">مفعّل</span></button>' +
           '<button type="button" class="drawer-row" data-drawer-action="toggle-theme"><span>تبديل المظهر</span><span class="drawer-badge" id="drawerThemeBadge">ليلي</span></button>' +
@@ -2334,6 +2338,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
         '</nav></section>' +
       '</div><div class="drawer-foot">تظل كل الاختصارات والأدوات على بُعد نقرة واحدة من أعلى اليمين. · <kbd>Esc</kbd> للإغلاق</div>';
     document.body.appendChild(drawer);
+
+    // انقل أدوات النسخ الاحتياطي النادرة من رأس الصفحة إلى القائمة الجانبية مع الإبقاء على معالجاتها.
+    var management = drawer.querySelector('#drawerManagement');
+    var exportControl = document.getElementById('exportBtn');
+    var importInput = document.getElementById('importFile');
+    var importControl = importInput && importInput.closest('.imp-label');
+    var installControl = document.getElementById('installBtn');
+    [exportControl, importControl, installControl].forEach(function (control) {
+      if (management && control) {
+        control.classList.add('drawer-manage-btn');
+        management.appendChild(control);
+      }
+    });
 
     var closeBtn = drawer.querySelector('#closeSideDrawerBtn');
     var lastFocus = null;
@@ -2598,7 +2615,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".bento-meta{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#64748b}",
       ".dark .bento-meta{color:#94a3b8}",
       ".bento-icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}",
-      ".bento-icon img{width:34px;height:34px;border-radius:8px}"
+      ".bento-icon img{width:34px;height:34px;border-radius:8px}",
+      /* إيقاع أوضح للبطاقات على الهاتف، مع منع التفاف العناوين خارج البطاقة */
+      "@media(max-width:639px){#aiGrid,#socialGrid,#videoGrid,#messagingGrid{gap:22px!important}main.space-y-12>:not([hidden])~:not([hidden]){margin-top:2.25rem!important;margin-bottom:0!important}main>section{margin-bottom:18px!important}main>section h2{font-size:20px;line-height:1.45}.platform-card h3{flex-wrap:wrap;align-items:baseline;row-gap:3px;line-height:1.45}.platform-card p{line-height:1.75;max-width:62ch}}"
     ].join('\n');
     document.head.appendChild(st);
   }
