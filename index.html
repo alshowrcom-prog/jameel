@@ -137,7 +137,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         /* خلفية متدرجة مع إضاءات ناعمة للوضع الليلي */
         .bg-mesh-dark {
             background-color: #090d16;
-            background-image: 
+            background-image:
                 radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
                 radial-gradient(at 85% 20%, rgba(168, 85, 247, 0.12) 0px, transparent 50%),
                 radial-gradient(at 50% 85%, rgba(16, 185, 129, 0.08) 0px, transparent 50%);
@@ -145,7 +145,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         .bg-mesh-light {
             background-color: #f4f7fb;
-            background-image: 
+            background-image:
                 radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.18) 0px, transparent 50%),
                 radial-gradient(at 85% 20%, rgba(168, 85, 247, 0.15) 0px, transparent 50%),
                 radial-gradient(at 50% 85%, rgba(16, 185, 129, 0.12) 0px, transparent 50%);
@@ -155,8 +155,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
         .glass-card {
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
-            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), 
-                        box-shadow 0.28s ease, 
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.28s ease,
                         border-color 0.28s ease;
         }
 
@@ -1502,12 +1502,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
       }
     } catch (e) {}
     pomo.running = true;
+    if (document.body) document.body.classList.add('pomodoro-running');
+    document.dispatchEvent(new Event('jameel:contextchange'));
     pomo.timer = setInterval(pomoTick, 1000);
     var b = document.getElementById('pomoToggle'); if (b) b.textContent = 'إيقاف مؤقت';
     pomoRender();
   }
   function pomoStop() {
     pomo.running = false;
+    if (document.body) document.body.classList.remove('pomodoro-running');
+    document.dispatchEvent(new Event('jameel:contextchange'));
     if (pomo.timer) clearInterval(pomo.timer);
     pomo.timer = null;
     var b = document.getElementById('pomoToggle'); if (b) b.textContent = 'ابدأ';
@@ -1983,6 +1987,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     } else if (host) {
       toolsRow = document.getElementById('hdrToolsRow');
     }
+    if (toolsRow || host) setupHeroActions(toolsRow || host);
     if (host && !document.getElementById('addPlatformBtn')) {
       var add = document.createElement('button');
       add.type = 'button'; add.id = 'addPlatformBtn';
@@ -2066,6 +2071,131 @@ Check your Browserslist config to be sure that your targets are set up correctly
     }
   }
 
+  // ---------- بداية سريعة: إجراءات رئيسية وثانوية متاحة باللمس والكيبورد ----------
+  function setupHeroActions(host) {
+    if (!host || document.getElementById('heroActionGroup')) return;
+    var group = document.createElement('div');
+    group.id = 'heroActionGroup';
+    group.className = 'hero-action-group';
+    var icons = {
+      search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>',
+      study: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"></path><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8"></path></svg>',
+      pomo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.8 1.8M9 2h6M12 2v3"></path></svg>',
+      refs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4z"></path><path d="M8 8h8M8 11h8"></path></svg>',
+      whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5 3.8 21l3.4-.8A8.5 8.5 0 1 0 5 19.5Z"></path><path d="M9 8.2c.5 2.4 2.4 4.3 4.8 4.8l1.1-1.1 2 1c-.2 1.2-.9 2-2.1 2-3.7-.1-7.6-4-7.7-7.7 0-1.2.8-1.9 2-2.1l1 2z"></path></svg>'
+    };
+    var wa = 'https://api.whatsapp.com/send?phone=963934323808';
+    group.innerHTML =
+      '<div class="expand-pill" id="quickExpandPill">' +
+        '<button type="button" id="pillToggleBtn" class="pill-main" aria-expanded="false" aria-controls="quickPillItems">' +
+          '<span class="pill-spark" aria-hidden="true">✦</span><span>بدء سريع</span><span class="pill-plus" aria-hidden="true">+</span>' +
+        '</button>' +
+        '<div class="pill-items" id="quickPillItems" role="group" aria-label="خيارات بدء سريع" aria-hidden="true" hidden>' +
+          '<button type="button" class="pill-item" data-hero-action="study"><span class="pill-item-icon" aria-hidden="true">' + icons.study + '</span>الدراسة</button>' +
+          '<button type="button" class="pill-item" data-hero-action="search"><span class="pill-item-icon" aria-hidden="true">' + icons.search + '</span>البحث الذكي</button>' +
+          '<a class="pill-item" data-hero-action="whatsapp" href="' + wa + '" target="_blank" rel="noopener noreferrer" data-no-smart><span class="pill-item-icon" aria-hidden="true">' + icons.whatsapp + '</span>واتساب</a>' +
+        '</div>' +
+      '</div>' +
+      '<div class="hero-secondary-dock mac-dock" role="group" aria-label="أدوات الوصول السريع">' +
+        '<button type="button" id="quickSearchBtn" class="hero-icon-btn context-priority" data-hero-action="search" aria-label="البحث الذكي" title="البحث الذكي">' + icons.search + '<span>بحث</span></button>' +
+        '<button type="button" id="quickPomodoroBtn" class="hero-icon-btn context-priority" data-hero-action="pomodoro" aria-label="مؤقت بومودورو" title="الانتقال إلى مؤقت بومودورو">' + icons.pomo + '<span>بومودورو</span></button>' +
+        '<button type="button" id="quickReferenceBtn" class="hero-icon-btn context-priority" data-hero-action="references" aria-label="مراجع الدراسة" title="تصفية روابط الدراسة والمراجع">' + icons.refs + '<span>مراجع</span></button>' +
+        '<a id="quickWhatsAppBtn" class="hero-icon-btn" data-hero-action="whatsapp" href="' + wa + '" target="_blank" rel="noopener noreferrer" data-no-smart aria-label="واتساب مباشر" title="واتساب مباشر">' + icons.whatsapp + '<span>واتساب</span></a>' +
+      '</div>' +
+      '<button type="button" id="focusExitBtn" class="action-btn focus-exit-btn">إنهاء التركيز</button>';
+    host.insertBefore(group, host.firstChild);
+
+    var pill = document.getElementById('quickExpandPill');
+    var toggle = document.getElementById('pillToggleBtn');
+    var menu = document.getElementById('quickPillItems');
+    var closeTimer = null;
+    menu.inert = true;
+    function closePill(restoreFocus) {
+      if (!pill || !toggle || !menu) return;
+      clearTimeout(closeTimer);
+      pill.classList.remove('is-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      menu.setAttribute('aria-hidden', 'true');
+      menu.inert = true;
+      closeTimer = setTimeout(function () { if (!pill.classList.contains('is-open')) menu.hidden = true; }, 260);
+      if (restoreFocus || menu.contains(document.activeElement)) toggle.focus();
+    }
+    function openPill() {
+      clearTimeout(closeTimer);
+      menu.hidden = false;
+      menu.inert = false;
+      menu.setAttribute('aria-hidden', 'false');
+      toggle.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(function () { pill.classList.add('is-open'); });
+    }
+    function scrollToPanel(panelId, focusId) {
+      var panel = document.getElementById(panelId);
+      if (!panel) return;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      if (focusId) setTimeout(function () { var target = document.getElementById(focusId); if (target) target.focus({ preventScroll: true }); }, reduce ? 0 : 350);
+    }
+    function runHeroAction(action) {
+      closePill(false);
+      if (action === 'search') {
+        var input = document.getElementById('searchInput');
+        if (input) { input.focus(); input.select(); }
+      } else if (action === 'study') {
+        var focusBtn = document.getElementById('minimalBtn');
+        if (focusBtn) {
+          focusBtn.click();
+          setTimeout(function () { if (document.body.classList.contains('minimal-mode')) { var exit = document.getElementById('focusExitBtn'); if (exit) exit.focus(); } }, 20);
+        } else scrollToPanel('focusPanel');
+      } else if (action === 'pomodoro') {
+        scrollToPanel('focusPanel', 'pomoToggle');
+      } else if (action === 'references') {
+        var studyTag = document.querySelector('.tag-chip[data-tag="دراسة"]');
+        if (studyTag) studyTag.click();
+        scrollToPanel('aiSection');
+      }
+    }
+    toggle.addEventListener('click', function () {
+      if (toggle.getAttribute('aria-expanded') === 'true') closePill(false);
+      else openPill();
+    });
+    group.addEventListener('click', function (event) {
+      var actionEl = event.target.closest ? event.target.closest('[data-hero-action]') : null;
+      if (!actionEl) return;
+      var action = actionEl.getAttribute('data-hero-action');
+      if (actionEl.tagName === 'A') { closePill(false); return; }
+      event.preventDefault();
+      runHeroAction(action);
+    });
+    document.addEventListener('click', function (event) { if (!group.contains(event.target)) closePill(false); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+        event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation(); closePill(true);
+      }
+    }, true);
+    document.getElementById('focusExitBtn').addEventListener('click', function () {
+      var focusBtn = document.getElementById('minimalBtn');
+      if (focusBtn) focusBtn.click();
+      setTimeout(function () { if (!document.body.classList.contains('minimal-mode')) toggle.focus(); }, 20);
+    });
+  }
+
+  function setupContextHints() {
+    function sync() {
+      if (!document.body) return;
+      var hour = new Date().getHours();
+      var focusOn = document.body.classList.contains('study-mode') || document.body.classList.contains('minimal-mode');
+      var studyContext = (hour >= 5 && hour < 12) || focusOn || document.body.classList.contains('pomodoro-running');
+      document.body.classList.toggle('context-study', studyContext);
+      if (focusOn) {
+        var toggle = document.getElementById('pillToggleBtn');
+        if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+      }
+    }
+    sync();
+    document.addEventListener('jameel:contextchange', sync);
+    window.setInterval(sync, 60000);
+  }
+
   // ---------- أنماط ----------
   function injectStyles() {
     if (document.getElementById('featuresStyles')) return;
@@ -2098,6 +2228,41 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".dark .hdr-tools-row{background:rgba(15,23,42,.55);border-color:rgba(51,65,85,.8)}",
       ".hdr-tools-row .action-btn{flex:0 1 auto}",
       "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-tools-row{justify-content:center}.hdr-tools-row .action-btn{flex:1 1 40%;justify-content:center}}",
+      /* مجموعة رئيسية وثانوية واضحة في أعلى الصفحة */
+      ".hero-action-group{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex:1 0 100%;padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,.2)}",
+      ".expand-pill{position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px;border-radius:999px;background:rgba(15,23,42,.78);border:1px solid rgba(129,140,248,.35);box-shadow:0 8px 22px rgba(2,6,23,.15);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}",
+      ".dark .expand-pill{background:rgba(15,23,42,.78);border-color:rgba(129,140,248,.4)}",
+      "html:not(.dark) .expand-pill{background:rgba(255,255,255,.86);border-color:rgba(99,102,241,.28)}",
+      ".pill-main{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 16px;border:0;border-radius:999px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font:inherit;font-size:14px;font-weight:900;white-space:nowrap;cursor:pointer;box-shadow:0 6px 16px rgba(2,132,199,.3);transition:filter .2s ease,transform .2s ease}",
+      ".pill-plus{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.2);font-size:18px;line-height:1;transition:transform .25s ease}",
+      ".expand-pill.is-open .pill-plus{transform:rotate(45deg)}",
+      ".pill-items{display:flex;align-items:center;gap:6px;max-width:0;opacity:0;visibility:hidden;overflow:hidden;white-space:nowrap;transition:max-width .3s ease,opacity .22s ease,visibility .22s ease}",
+      ".expand-pill.is-open .pill-items{max-width:420px;opacity:1;visibility:visible;padding-inline-end:6px}",
+      ".pill-item{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 13px;border:1px solid rgba(148,163,184,.18);border-radius:999px;background:rgba(30,41,59,.88);color:#f8fafc;text-decoration:none;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;flex:none;transition:background .18s ease,border-color .18s ease,transform .18s ease}",
+      "html:not(.dark) .pill-item{background:rgba(241,245,249,.96);color:#1e293b;border-color:rgba(148,163,184,.3)}",
+      ".pill-item-icon{width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;flex:none}",
+      ".pill-item-icon svg,.hero-icon-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}",
+      ".hero-secondary-dock{display:flex;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;overflow:visible}",
+      ".hero-icon-btn{min-width:44px;min-height:44px;max-width:190px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border:1px solid rgba(148,163,184,.28);border-radius:999px;background:rgba(255,255,255,.72);color:#334155;text-decoration:none;font-family:inherit;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;cursor:pointer;transition:max-width .24s ease,width .24s ease,transform .2s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .2s ease}",
+      ".dark .hero-icon-btn{background:rgba(30,41,59,.76);color:#e2e8f0;border-color:rgba(100,116,139,.42)}",
+      ".hero-icon-btn span{max-width:100px;opacity:1;overflow:hidden;transition:max-width .2s ease,opacity .18s ease}",
+      ".hero-icon-btn:focus-visible,.pill-main:focus-visible,.pill-item:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}",
+      ".focus-exit-btn{display:none!important;background:linear-gradient(135deg,#7c3aed,#4f46e5)!important;color:#fff!important;border-color:transparent!important;min-height:44px}",
+      "body.context-study #searchBar{border-color:rgba(56,189,248,.55);box-shadow:0 0 0 2px rgba(56,189,248,.08),0 10px 30px rgba(14,116,144,.1)}",
+      "body.context-study #quickSearchBtn,body.context-study #quickPomodoroBtn,body.context-study #quickReferenceBtn{border-color:rgba(56,189,248,.56);background:rgba(56,189,248,.15);color:#0369a1;box-shadow:0 4px 14px rgba(56,189,248,.16);opacity:1!important}",
+      ".dark body.context-study #quickSearchBtn,.dark body.context-study #quickPomodoroBtn,.dark body.context-study #quickReferenceBtn{color:#bae6fd}",
+      "body.context-study .hero-secondary-dock .hero-icon-btn:not(.context-priority),body.context-study #hdrToolsRow>.action-btn:not(#focusExitBtn){opacity:.72}",
+      "@media(hover:hover) and (pointer:fine){.hero-icon-btn{width:44px;max-width:44px;padding-inline:12px;justify-content:flex-start}.hero-icon-btn span{max-width:0;opacity:0;margin-inline-start:0}.hero-icon-btn:hover,.hero-icon-btn:focus-visible{width:auto;max-width:170px;transform:translateY(-2px);box-shadow:0 8px 20px rgba(56,189,248,.16)}.hero-icon-btn:hover span,.hero-icon-btn:focus-visible span{max-width:100px;opacity:1;margin-inline-start:6px}.pill-item:hover{transform:translateY(-1px);border-color:rgba(56,189,248,.55)}.pill-main:hover{filter:brightness(1.08)}}",
+      "@media(hover:none),(pointer:coarse){.hero-icon-btn{width:auto;max-width:none;padding-inline:12px}.hero-icon-btn span{max-width:100px;opacity:1;margin-inline-start:6px}.expand-pill{width:auto}.pill-items{flex-wrap:wrap}}",
+      "@media(max-width:1024px){.hero-icon-btn{width:auto;max-width:none;padding-inline:12px}.hero-icon-btn span{max-width:100px;opacity:1;margin-inline-start:6px}}",
+      "@media(max-width:767px){.hero-action-group{justify-content:center;gap:8px}.expand-pill{width:100%;justify-content:center}.hero-secondary-dock{width:100%;justify-content:center;flex-wrap:wrap}.expand-pill.is-open{flex-wrap:wrap;border-radius:22px}.expand-pill.is-open .pill-items{width:100%;max-width:none;overflow:visible;flex-wrap:wrap;justify-content:center;visibility:visible;opacity:1;padding:4px}.pill-items[hidden]{display:none!important}.hero-icon-btn{width:auto;max-width:none;justify-content:center;padding-inline:10px}.hero-icon-btn span{max-width:100px;opacity:1;margin-inline-start:6px}}",
+      "body.minimal-mode header>div:first-child,body.minimal-mode #tagFilterBar,body.minimal-mode #filterTabs{display:none!important}",
+      "body.minimal-mode #searchBar{margin-top:0}",
+      "body.minimal-mode #hdrToolsRow{justify-content:center;margin-top:10px}",
+      "body.minimal-mode #hdrToolsRow>.action-btn,body.minimal-mode #quickExpandPill,body.minimal-mode .hero-secondary-dock{display:none!important}",
+      "body.minimal-mode #heroActionGroup{justify-content:center;padding:0;border:0}",
+      "body.minimal-mode #focusExitBtn{display:inline-flex!important;justify-content:center}",
+      "@media(prefers-reduced-motion:reduce){.expand-pill,.pill-main,.pill-items,.pill-plus,.hero-icon-btn,.pill-item{transition:none!important;scroll-behavior:auto!important}}",
       ".modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;z-index:80;padding:18px;overflow-y:auto}",
       ".modal-overlay.hidden{display:none}",
       ".modal-box{margin-top:6vh;width:100%;max-width:480px;background:#fff;border:1px solid #e2e8f0;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(2,6,23,.35)}",
@@ -2454,6 +2619,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     ensureToast();
     injectStyles();
     injectUI();
+    setupContextHints();
     setupSideDrawer();
     mergePlatforms();
     setupSmartSearch();
@@ -2535,18 +2701,27 @@ Check your Browserslist config to be sure that your targets are set up correctly
       /* 2) توهج يتبع المؤشر */
       ".platform-card,.bento-card{--mouse-x:50%;--mouse-y:50%}",
       ".platform-card::after,.bento-card::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(320px circle at var(--mouse-x) var(--mouse-y),rgba(56,189,248,.16),transparent 65%);opacity:0;transition:opacity .25s ease;pointer-events:none;z-index:1}",
-      ".platform-card:hover::after,.bento-card:hover::after{opacity:1}",
+      "@media(hover:hover) and (pointer:fine){.platform-card:hover::after,.bento-card:hover::after{opacity:1}}",
       /* 4) دخول متدرج */
       "@keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}",
       ".card-enter{animation:cardIn .45s ease both}",
+      "@media(prefers-reduced-motion:reduce){.card-enter{animation:none!important}}",
       /* 5) ضغط لمسي */
       "body .platform-card:active,body .bento-card:active{transform:translateY(-2px) scale(.97)!important}",
       "body .filter-btn:active,body .action-btn:active,body .view-btn:active{transform:scale(.97)}",
       /* شريط التبويب المنزلق */
       "#filterTabs{position:relative}",
       "#filterTabs .filter-btn{position:relative;z-index:1}",
-      "#filterPill{position:absolute;top:0;left:0;height:36px;border-radius:16px;background:linear-gradient(120deg,#0ea5e9,#6366f1);box-shadow:0 6px 16px rgba(14,165,233,.35);transition:left .35s cubic-bezier(.4,0,.2,1),width .35s cubic-bezier(.4,0,.2,1),top .35s;z-index:0;pointer-events:none}",
-      "#filterTabs .filter-btn.active-tab{background:transparent!important;color:#fff!important;box-shadow:none!important}",
+      ".mac-dock{display:flex;align-items:center;gap:6px;max-width:100%;padding:6px;border-radius:999px;background:rgba(255,255,255,.68);border:1px solid rgba(148,163,184,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);scrollbar-width:none}",
+      ".dark .mac-dock{background:rgba(15,23,42,.64);border-color:rgba(100,116,139,.3)}",
+      ".mac-dock::-webkit-scrollbar{display:none}",
+      "#filterTabs.mac-dock{position:relative;width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;white-space:nowrap;-webkit-overflow-scrolling:touch}",
+      "#filterTabs .filter-btn{min-height:44px;flex:0 0 auto;background:transparent!important;box-shadow:none!important;transition:color .2s ease,transform .2s ease}",
+      "#filterPill{position:absolute;top:0;left:0;height:3px;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#818cf8,#c084fc);box-shadow:0 0 12px rgba(56,189,248,.72);transition:left .35s cubic-bezier(.22,1,.36,1),width .35s cubic-bezier(.22,1,.36,1),top .35s;z-index:2;pointer-events:none}",
+      "#filterTabs .filter-btn.active-tab{background:transparent!important;color:#0284c7!important;box-shadow:none!important}",
+      ".dark #filterTabs .filter-btn.active-tab{color:#7dd3fc!important}",
+      "@media(hover:hover) and (pointer:fine){.mac-dock .filter-btn:hover{transform:translateY(-3px) scale(1.05)}.mac-dock .filter-btn:has(+.filter-btn:hover),.mac-dock .filter-btn:hover+.filter-btn{transform:translateY(-1px) scale(1.02)}}",
+      "@media(hover:none),(pointer:coarse){.mac-dock .filter-btn{transform:none!important}}",
       /* مؤشر حي نابض */
       ".live-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;flex:none;animation:livePulse 2s ease-in-out infinite}",
       "@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}",
@@ -2556,7 +2731,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       /* 7) أزرار العرض */
       ".view-btn{width:38px;height:38px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.85);border:1px solid #e2e8f0;color:#475569;cursor:pointer;transition:all .2s;flex:none}",
       ".dark .view-btn{background:rgba(30,41,59,.85);border-color:#334155;color:#cbd5e1}",
-      ".view-btn:hover{transform:scale(1.06)}",
+      "@media(hover:hover) and (pointer:fine){.view-btn:hover{transform:scale(1.06)}}",
       ".view-btn.active{background:#0284c7!important;color:#fff!important;border-color:transparent!important}",
       ".view-btn svg{width:18px;height:18px}",
       /* وضع القائمة */
@@ -2571,7 +2746,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       "@media(min-width:640px){.bento-grid{grid-template-columns:repeat(2,1fr)}.bento-first{grid-column:span 2}}",
       "@media(min-width:1024px){.bento-grid{grid-template-columns:repeat(3,1fr)}}",
       ".bento-card{position:relative;display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:24px;border:1px solid rgba(148,163,184,.35);text-decoration:none;box-shadow:0 4px 18px rgba(2,6,23,.08);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s,border-color .28s}",
-      ".bento-card:hover{transform:translateY(-5px);box-shadow:0 18px 36px -12px rgba(56,189,248,.45)}",
+      "@media(hover:hover) and (pointer:fine){.bento-card:hover{transform:translateY(-5px);box-shadow:0 18px 36px -12px rgba(56,189,248,.45)}}",
       ".bento-first{padding:28px}",
       ".bento-first h3{font-size:26px}",
       ".bento-bar{height:6px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden;margin-top:auto}",
@@ -2617,8 +2792,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   // ---------- 2) Spotlight ----------
   function setupSpotlight() {
+    if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     var raf = 0, lastEvt = null;
     document.addEventListener('pointermove', function (e) {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
       lastEvt = e;
       if (raf) return;
       raf = requestAnimationFrame(function () {
@@ -2658,14 +2835,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
     }
     var active = tabs.querySelector('.filter-btn.active-tab') || tabs.querySelector('.filter-btn');
     if (!active) return;
+    tabs.querySelectorAll('.filter-btn').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn === active ? 'true' : 'false');
+    });
     pill.style.left = active.offsetLeft + 'px';
-    pill.style.top = active.offsetTop + 'px';
+    pill.style.top = (active.offsetTop + active.offsetHeight - 3) + 'px';
     pill.style.width = active.offsetWidth + 'px';
-    pill.style.height = active.offsetHeight + 'px';
+    pill.style.height = '3px';
   }
   function setupPill() {
     var tabs = document.getElementById('filterTabs');
     if (!tabs) return;
+    tabs.classList.add('mac-dock');
     tabs.addEventListener('click', function () { setTimeout(movePill, 30); setTimeout(staggerCards, 70); });
     window.addEventListener('resize', movePill);
     setTimeout(movePill, 120);
@@ -2822,9 +3003,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-
 </script>
     <script>
+
 // ============================================================
 // تحسينات إضافية لبوابة جميل الشورى — تُحمَّل بعد enhancements.js
 // 1) شريط تقدم التمرير   2) حدود ملوّنة حسب القسم
@@ -2948,10 +3129,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       /* 1) شريط تقدم التمرير */
       "#scrollProgress{position:fixed;top:0;right:0;left:0;height:3px;z-index:200;background:linear-gradient(90deg,#38bdf8,#818cf8,#c084fc);transform:scaleX(0);transform-origin:right center;box-shadow:0 0 10px rgba(56,189,248,.55)}",
       /* 2) حدود ملوّنة حسب القسم عند التحويم */
-      "#aiSection .platform-card:hover{border-color:rgba(139,92,246,.55)!important;box-shadow:0 18px 36px -12px rgba(139,92,246,.45)!important}",
-      "#socialSection .platform-card:hover{border-color:rgba(59,130,246,.55)!important;box-shadow:0 18px 36px -12px rgba(59,130,246,.45)!important}",
-      "#videoSection .platform-card:hover{border-color:rgba(244,63,94,.5)!important;box-shadow:0 18px 36px -12px rgba(244,63,94,.45)!important}",
-      "#messagingSection .platform-card:hover{border-color:rgba(16,185,129,.5)!important;box-shadow:0 18px 36px -12px rgba(16,185,129,.42)!important}",
+      "@media(hover:hover) and (pointer:fine){#aiSection .platform-card:hover{border-color:rgba(139,92,246,.55)!important;box-shadow:0 18px 36px -12px rgba(139,92,246,.45)!important}#socialSection .platform-card:hover{border-color:rgba(59,130,246,.55)!important;box-shadow:0 18px 36px -12px rgba(59,130,246,.45)!important}#videoSection .platform-card:hover{border-color:rgba(244,63,94,.5)!important;box-shadow:0 18px 36px -12px rgba(244,63,94,.45)!important}#messagingSection .platform-card:hover{border-color:rgba(16,185,129,.5)!important;box-shadow:0 18px 36px -12px rgba(16,185,129,.42)!important}}",
       /* 4) وسوم البطاقة وشريط تصفية الوسوم */
       ".card-extra{display:flex;flex-direction:column;gap:6px;margin-top:10px}",
       ".micro-tags{display:flex;flex-wrap:wrap;gap:6px}",
@@ -2965,7 +3143,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".dark .tag-filter-bar .tf-label{color:#94a3b8}",
       ".tag-chip{padding:5px 13px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,255,255,.8);border:1px solid #e2e8f0;color:#475569;cursor:pointer;transition:all .2s}",
       ".dark .tag-chip{background:rgba(30,41,59,.8);border-color:#334155;color:#cbd5e1}",
-      ".tag-chip:hover{transform:scale(1.05)}",
+      "@media(hover:hover) and (pointer:fine){.tag-chip:hover{transform:scale(1.05)}}",
       ".tag-chip.active{background:linear-gradient(120deg,#0ea5e9,#6366f1);color:#fff;border-color:transparent}",
       /* 3) شريط التجميعات */
       ".workspace-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.7);border:1px solid #e2e8f0;border-radius:20px;padding:10px 14px;backdrop-filter:blur(10px);margin-bottom:24px}",
@@ -2974,11 +3152,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".dark .workspace-bar .ws-title{color:#cbd5e1}",
       ".ws-btn{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid rgba(56,189,248,.4);background:rgba(56,189,248,.12);color:#0369a1;cursor:pointer;transition:all .2s}",
       ".dark .ws-btn{color:#7dd3fc}",
-      ".ws-btn:hover{transform:translateY(-1px) scale(1.03);background:rgba(56,189,248,.22)}",
+      "@media(hover:hover) and (pointer:fine){.ws-btn:hover{transform:translateY(-1px) scale(1.03);background:rgba(56,189,248,.22)}.ws-link:hover{border-color:#38bdf8}}",
       ".ws-btn:active{transform:scale(.97)}",
       ".ws-link{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border-radius:14px;border:1px solid #e2e8f0;background:rgba(241,245,249,.8);color:#1e293b;font-weight:700;font-size:14px;text-decoration:none}",
       ".dark .ws-link{background:rgba(30,41,59,.7);border-color:#334155;color:#e2e8f0}",
-      ".ws-link:hover{border-color:#38bdf8}",
+
       /* 5) وضع التركيز البصري */
       "body.minimal-mode footer,body.minimal-mode #focusPanel,body.minimal-mode #statsBars,body.minimal-mode #topSection,body.minimal-mode #workspaceBar,body.minimal-mode .sponsor-bar{display:none!important}",
       "body.minimal-mode .platform-badge,body.minimal-mode [id$='CountBadge']{display:none!important}",
@@ -3166,10 +3344,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
   function setMinimal(on) {
     minimalOn = on;
     document.body.classList.toggle('minimal-mode', on);
+    document.body.classList.toggle('study-mode', on);
     var card = statsOuterCard();
     if (card) card.classList.toggle('minimal-hide', on);
     var btn = document.getElementById('minimalBtn');
-    if (btn) { btn.classList.toggle('active', on); btn.textContent = on ? 'إنهاء التركيز' : 'وضع التركيز'; }
+    if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.textContent = on ? 'إنهاء التركيز' : 'وضع التركيز'; }
+    document.dispatchEvent(new Event('jameel:contextchange'));
     showToastSafe(on ? 'وضع التركيز البصري مفعّل — بحث ومنصات فقط' : 'أُوقف وضع التركيز');
   }
   function setupMinimal() {
@@ -3187,6 +3367,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     btn.id = 'minimalBtn';
     btn.className = 'action-btn minimal-btn';
     btn.textContent = 'وضع التركيز';
+    btn.setAttribute('aria-pressed', 'false');
     btn.title = 'إخفاء التذييل والإحصائيات والشارات مؤقتاً (Alt+M)';
     btn.addEventListener('click', function () { setMinimal(!minimalOn); });
     host.insertBefore(btn, themeBtn);
@@ -3404,6 +3585,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
 
 </script>
     <script>
@@ -3772,7 +3954,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     next();
   }
 
-  
+
   // ---------- 2) المقارنة السريعة ----------
   var cmpModal = null;
   function cmpState() {
@@ -4143,7 +4325,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     // ملاحظة: ربط زر التوفير يتم مرة واحدة فقط داخل setupUpgradeBar
   }
 
-  
+
   // ---------- شريط الأدوات ----------
   function setupUpgradeBar() {
     if (document.getElementById('upgradeBar')) return;
