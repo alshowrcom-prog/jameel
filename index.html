@@ -2033,7 +2033,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       inst.hidden = true;
       inst.textContent = 'تثبيت التطبيق';
       inst.addEventListener('click', function () {
-        if (!deferredInstall) { showToast('افتح قائمة المتصفح ← تثبيت التطبيق'); return; }
+        if (!deferredInstall) { showToast('من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'); return; }
         deferredInstall.prompt();
         deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); inst.hidden = true; });
       });
@@ -2115,6 +2115,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".hdr-tools-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:18px;padding:10px;border-radius:20px;background:rgba(255,255,255,.65);border:1px solid rgba(226,232,240,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(2,6,23,.06)}",
       ".dark .hdr-tools-row{background:rgba(15,23,42,.55);border-color:rgba(51,65,85,.8)}",
       ".hdr-tools-row .action-btn{flex:0 1 auto}",
+      ".hdr-tools-row #installBtn{background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(2,132,199,.3);font-weight:800}",
+      "@media(max-width:767px){.hdr-tools-row #installBtn{grid-column:1/-1}}",
       "@media(max-width:767px){.hdr-actions{justify-content:center}.hdr-tools-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:initial;gap:8px;margin-top:12px;padding:8px}.hdr-tools-row .action-btn{flex:initial;width:100%;min-width:0;min-height:40px;justify-content:center;padding:9px 10px;font-size:12px}header>div:first-child{gap:12px!important}.brand-row{flex-direction:row;text-align:right;gap:10px}.brand-text{text-align:right}.brand-logo{width:48px;height:48px}header .brand-text h1{font-size:clamp(1.9rem,7vw,2.35rem)!important;line-height:1.2}header .brand-text p{font-size:12px!important}#searchBar{margin-top:12px!important}}",
       ".modal-overlay{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;z-index:80;padding:18px;overflow-y:auto}",
       ".modal-overlay.hidden{display:none}",
@@ -2339,18 +2341,26 @@ Check your Browserslist config to be sure that your targets are set up correctly
       '</div><div class="drawer-foot">تظل كل الاختصارات والأدوات على بُعد نقرة واحدة من أعلى اليمين. · <kbd>Esc</kbd> للإغلاق</div>';
     document.body.appendChild(drawer);
 
-    // انقل أدوات النسخ الاحتياطي النادرة من رأس الصفحة إلى القائمة الجانبية مع الإبقاء على معالجاتها.
+    // انقل أدوات النسخ الاحتياطي إلى القائمة، وأبقِ زر التثبيت في رأس الصفحة على جميع الأجهزة.
     var management = drawer.querySelector('#drawerManagement');
     var exportControl = document.getElementById('exportBtn');
     var importInput = document.getElementById('importFile');
     var importControl = importInput && importInput.closest('.imp-label');
     var installControl = document.getElementById('installBtn');
-    [exportControl, importControl, installControl].forEach(function (control) {
+    [exportControl, importControl].forEach(function (control) {
       if (management && control) {
         control.classList.add('drawer-manage-btn');
         management.appendChild(control);
       }
     });
+    var installHeader = document.getElementById('hdrToolsRow');
+    if (installControl && installHeader) {
+      installControl.classList.remove('drawer-manage-btn');
+      installHeader.appendChild(installControl);
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      installControl.classList.toggle('hidden', isStandalone);
+      installControl.hidden = isStandalone;
+    }
 
     var closeBtn = drawer.querySelector('#closeSideDrawerBtn');
     var lastFocus = null;
