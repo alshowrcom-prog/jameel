@@ -2033,6 +2033,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
       inst.hidden = true;
       inst.textContent = 'تثبيت التطبيق';
       inst.addEventListener('click', function () {
+        if (typeof window.gtag === 'function') {
+          window.gtag('event', 'pwa_install_button_click', {
+            button_location: 'header',
+            install_flow: deferredInstall ? 'native_prompt' : 'manual_instructions'
+          });
+        }
         if (!deferredInstall) { showToast('من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'); return; }
         deferredInstall.prompt();
         deferredInstall.userChoice.then(function () { deferredInstall = null; inst.classList.add('hidden'); inst.hidden = true; });
