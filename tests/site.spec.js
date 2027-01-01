@@ -82,19 +82,33 @@ test('card order can be changed, survives filtering and reload, and remains loca
   await expect(grid.locator('.platform-card')).toHaveCount(10);
   const before = await grid.locator('.platform-card').evaluateAll(cards => cards.map(card => card.dataset.id));
   await page.locator('#reorderCardsBtn').click();
-  await grid.locator('.platform-card').nth(0).scrollIntoViewIfNeeded();
-  const source = await grid.locator('.platform-card').nth(0).boundingBox();
+  await grid.locator('.platform-card').nth(0).evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
+  await page.evaluate(() => document.fonts.ready);
+  let source = await grid.locator('.platform-card').nth(0).boundingBox();
+  expect(source).toBeTruthy();
+
+  await page.mouse.click(source.x + source.width / 2, source.y + source.height / 2);
+  await expect.poll(() => grid.locator('.platform-card').evaluateAll(cards => cards.map(card => card.dataset.id)))
+    .toEqual(before);
+
+  await grid.locator('.platform-card').nth(0).evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
+  source = await grid.locator('.platform-card').nth(0).boundingBox();
   const target = await grid.locator('.platform-card').nth(1).boundingBox();
   expect(source).toBeTruthy();
   expect(target).toBeTruthy();
-
+  const direction = await grid.evaluate(element => getComputedStyle(element).direction);
+  const dropX = target.x + target.width * (direction === 'rtl' ? 0.2 : 0.8);
+  const dropY = target.y + target.height / 2;
+  const scrollBeforeDrag = await page.evaluate(() => window.scrollY);
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
   await page.mouse.down();
-  await page.mouse.move(target.x + target.width * 0.7, target.y + target.height * 0.8, { steps: 8 });
+  await page.mouse.move(dropX, dropY, { steps: 8 });
   await page.mouse.up();
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeDrag);
 
   await expect.poll(() => grid.locator('.platform-card').evaluateAll(cards => cards.map(card => card.dataset.id)))
-    .not.toEqual(before);
+    .toEqual([before[1], before[0], ...before.slice(2)]);
   const changed = await grid.locator('.platform-card').evaluateAll(cards => cards.map(card => card.dataset.id));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jameel_card_order_v1')));
   expect(saved.aiGrid).toHaveLength(before.length);

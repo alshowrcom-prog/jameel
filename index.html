@@ -2617,7 +2617,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       "#reorderCardsBtn{width:auto;min-width:38px;padding:0 10px;gap:7px;font-size:13px;font-weight:700}",
       "#reorderCardsBtn.active{background:#7c3aed!important;color:#fff!important;border-color:transparent!important}",
       "body.reorder-mode .platform-card{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}",
-      "body.reorder-mode .platform-card.reorder-dragging{opacity:.55;cursor:grabbing;z-index:5;transform:scale(.98)}",
+      "body.reorder-mode .platform-card,body.reorder-mode .platform-card:hover,body.reorder-mode .platform-card:active{transition:none!important;animation:none!important;transform:none!important}",
+      "body.reorder-mode .platform-card.reorder-dragging{opacity:.62;cursor:grabbing;z-index:5;transform:none!important}",
+      "body.reorder-mode .platform-card.reorder-drop-target{outline:2px dashed #8b5cf6;outline-offset:3px}",
       "@media(max-width:639px){#reorderCardsBtn{width:38px;padding:0}#reorderCardsBtn span{display:none}}",
       /* وضع القائمة */
       ".list-mode #aiGrid,.list-mode #socialGrid,.list-mode #videoGrid,.list-mode #messagingGrid{display:flex!important;flex-direction:column;gap:10px}",
@@ -3689,6 +3691,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   // ---------- إعادة ترتيب البطاقات بالسحب والإفلات ----------
   var reorderEnabled = false;
+  var suppressReorderClickUntil = 0;
   var reorderGrids = ['aiGrid', 'socialGrid', 'videoGrid', 'messagingGrid'];
   function saveVisibleCardOrder(grid) {
     if (!grid) return;
@@ -3717,7 +3720,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
     var state = cardDrag;
     cardDrag = null;
     state.card.classList.remove('reorder-dragging');
-    if (state.moved) {
+    if (state.dropTarget) state.dropTarget.classList.remove('reorder-drop-target');
+    if (state.moved && state.dropTarget && state.dropTarget !== state.card && state.dropTarget.parentElement === state.grid) {
+      var insertionPoint = state.dropAfter ? state.dropTarget.nextElementSibling : state.dropTarget;
+      if (insertionPoint !== state.card && (state.dropAfter ? state.card.previousElementSibling !== state.dropTarget : state.card.nextElementSibling !== state.dropTarget)) {
+        state.grid.insertBefore(state.card, insertionPoint);
+      }
       saveVisibleCardOrder(state.grid);
       applyPins();
       showToastSafe('تم حفظ ترتيب البطاقات على هذا الجهاز');
@@ -3725,6 +3733,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
   }
   function setCardReorderEnabled(enabled) {
     reorderEnabled = !!enabled;
+    if (reorderEnabled) {
+      document.querySelectorAll('.platform-card').forEach(function (card) {
+        card.draggable = false;
+        card.querySelectorAll('img').forEach(function (image) { image.draggable = false; });
+      });
+    }
     if (!reorderEnabled && cardDrag) finishCardDrag();
   }
   window.setCardReorderEnabled = setCardReorderEnabled;
@@ -3732,12 +3746,22 @@ Check your Browserslist config to be sure that your targets are set up correctly
     reorderGrids.forEach(function (gid) {
       var grid = document.getElementById(gid); if (!grid || grid.getAttribute('data-reorder-ready')) return;
       grid.setAttribute('data-reorder-ready', 'true');
+      grid.addEventListener('dragstart', function (event) {
+        if (!reorderEnabled) return;
+        var card = event.target.closest && event.target.closest('.platform-card');
+        if (card && grid.contains(card)) event.preventDefault();
+      }, true);
       grid.addEventListener('pointerdown', function (event) {
         if (!reorderEnabled || (event.button !== undefined && event.button !== 0) || event.isPrimary === false) return;
         var card = event.target.closest && event.target.closest('.platform-card');
         if (!card || !grid.contains(card)) return;
+        var control = event.target.closest && event.target.closest('button,input,select,textarea,[role="button"]');
+        if (control && control !== card) return;
+        card.draggable = false;
+        card.querySelectorAll('img').forEach(function (image) { image.draggable = false; });
         event.preventDefault();
         cardDrag = { card: card, grid: grid, x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+        try { grid.setPointerCapture(event.pointerId); } catch (e) {}
       });
       grid.addEventListener('keydown', function (event) {
         if (!reorderEnabled) return;
@@ -3768,28 +3792,49 @@ Check your Browserslist config to be sure that your targets are set up correctly
       event.preventDefault();
       var hit = document.elementFromPoint(event.clientX, event.clientY);
       var target = hit && hit.closest ? hit.closest('.platform-card') : null;
-      if (target && target !== cardDrag.card && target.parentElement === cardDrag.grid) {
-        var rect = target.getBoundingClientRect();
-        var rtl = getComputedStyle(cardDrag.grid).direction === 'rtl';
-        var after = event.clientY > rect.top + rect.height / 2;
-        if (Math.abs(event.clientY - (rect.top + rect.height / 2)) < rect.height * 0.22) {
-          after = rtl ? event.clientX < rect.left + rect.width / 2 : event.clientX > rect.left + rect.width / 2;
-        }
-        cardDrag.grid.insertBefore(cardDrag.card, after ? target.nextSibling : target);
-      } else if (hit && (hit === cardDrag.grid || cardDrag.grid.contains(hit))) {
-        cardDrag.grid.appendChild(cardDrag.card);
+      if (!target || target === cardDrag.card || target.parentElement !== cardDrag.grid) {
+        target = Array.prototype.slice.call(cardDrag.grid.querySelectorAll('.platform-card')).find(function (candidate) {
+          if (candidate === cardDrag.card) return false;
+          var candidateRect = candidate.getBoundingClientRect();
+          return event.clientX >= candidateRect.left && event.clientX <= candidateRect.right &&
+            event.clientY >= candidateRect.top && event.clientY <= candidateRect.bottom;
+        });
       }
+      if (!target || target === cardDrag.card || target.parentElement !== cardDrag.grid) return;
+      var rect = target.getBoundingClientRect();
+      var rtl = getComputedStyle(cardDrag.grid).direction === 'rtl';
+      var centerY = rect.top + rect.height / 2;
+      var sameRow = Math.abs(event.clientY - centerY) < rect.height * 0.38;
+      var after = sameRow
+        ? (rtl ? event.clientX < rect.left + rect.width / 2 : event.clientX > rect.left + rect.width / 2)
+        : event.clientY > centerY;
+      if (cardDrag.dropTarget && cardDrag.dropTarget !== target) cardDrag.dropTarget.classList.remove('reorder-drop-target');
+      cardDrag.dropTarget = target;
+      cardDrag.dropAfter = after;
+      target.classList.add('reorder-drop-target');
     }, { passive: false });
     document.addEventListener('pointerup', function (event) {
-      if (cardDrag && event.pointerId === cardDrag.pointerId) finishCardDrag();
+      if (cardDrag && event.pointerId === cardDrag.pointerId) {
+        var dragged = cardDrag.moved;
+        finishCardDrag();
+        if (dragged) suppressReorderClickUntil = Date.now() + 500;
+      }
     }, true);
     document.addEventListener('pointercancel', function (event) {
       if (cardDrag && event.pointerId === cardDrag.pointerId) finishCardDrag();
     }, true);
     document.addEventListener('click', function (event) {
+      if (Date.now() < suppressReorderClickUntil) {
+        suppressReorderClickUntil = 0;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (!reorderEnabled) return;
       var card = event.target.closest && event.target.closest('.platform-card');
       if (!card) return;
+      var control = event.target.closest && event.target.closest('button,input,select,textarea,[role="button"]');
+      if (control && control !== card) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     }, true);
