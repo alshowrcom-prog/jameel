@@ -2614,6 +2614,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ".view-btn:hover{transform:scale(1.06)}",
       ".view-btn.active{background:#0284c7!important;color:#fff!important;border-color:transparent!important}",
       ".view-btn svg{width:18px;height:18px}",
+      "#reorderCardsBtn{width:auto;min-width:38px;padding:0 10px;gap:7px;font-size:13px;font-weight:700}",
+      "#reorderCardsBtn.active{background:#7c3aed!important;color:#fff!important;border-color:transparent!important}",
+      "body.reorder-mode .platform-card{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}",
+      "body.reorder-mode .platform-card.reorder-dragging{opacity:.55;cursor:grabbing;z-index:5;transform:scale(.98)}",
+      "@media(max-width:639px){#reorderCardsBtn{width:38px;padding:0}#reorderCardsBtn span{display:none}}",
       /* وضع القائمة */
       ".list-mode #aiGrid,.list-mode #socialGrid,.list-mode #videoGrid,.list-mode #messagingGrid{display:flex!important;flex-direction:column;gap:10px}",
       ".list-mode .platform-card{flex-direction:row!important;align-items:center;padding:13px 18px!important;gap:14px}",
@@ -2750,7 +2755,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       '<button type="button" id="viewGridBtn" class="view-btn" title="عرض شبكي" aria-label="عرض شبكي">' +
         '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>' +
       '<button type="button" id="viewListBtn" class="view-btn" title="عرض قائمة" aria-label="عرض قائمة">' +
-        '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>';
+        '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>' +
+      '<button type="button" id="reorderCardsBtn" class="view-btn reorder-btn" title="إعادة ترتيب البطاقات بالسحب والإفلات" aria-label="إعادة ترتيب البطاقات بالسحب والإفلات" aria-pressed="false">' +
+        '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M8 5h12M8 12h12M8 19h12M3 5h.01M3 12h.01M3 19h.01"/><path d="M5 3 3 5l2 2M5 10l-2 2 2 2M5 17l-2 2 2 2"/></svg><span>ترتيب</span></button>';
     bar.insertBefore(group, wrap.nextSibling);
     document.getElementById('viewGridBtn').addEventListener('click', function () {
       try { localStorage.setItem(VIEW_KEY, 'grid'); } catch (e) {}
@@ -2759,6 +2766,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
     document.getElementById('viewListBtn').addEventListener('click', function () {
       try { localStorage.setItem(VIEW_KEY, 'list'); } catch (e) {}
       applyViewMode('list'); showToastSafe('عرض قائمة مضغوط');
+    });
+    document.getElementById('reorderCardsBtn').addEventListener('click', function () {
+      var enabled = this.getAttribute('aria-pressed') !== 'true';
+      this.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      this.classList.toggle('active', enabled);
+      document.body.classList.toggle('reorder-mode', enabled);
+      if (typeof window.setCardReorderEnabled === 'function') window.setCardReorderEnabled(enabled);
+      showToastSafe(enabled ? 'اسحب البطاقات لترتيبها؛ اضغط «ترتيب» مجدداً للإنهاء' : 'انتهى الترتيب، وتم حفظه على هذا الجهاز');
     });
   }
   function showToastSafe(msg) { if (typeof window.showToast === 'function') window.showToast(msg); }
@@ -3480,6 +3495,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   var CUSTOM_KEY = 'jameel_custom_platforms_v2';
   var PIN_KEY = 'jameel_pinned_v1';
+  var ORDER_KEY = 'jameel_card_order_v1';
+  var cardDrag = null;
   var ACCT_KEY = 'jameel_accounts_v1';
   var COLL_KEY = 'jameel_collections_v1';
   var COLL_OPEN_KEY = 'jameel_collections_open_v1';
@@ -3623,18 +3640,35 @@ Check your Browserslist config to be sure that your targets are set up correctly
     applyPins(); polishCardActions();
   }
   function pinOrder(id) { var i = getPins().indexOf(id); return i === -1 ? 9999 : i; }
+  function compareCardOrder(a, b, pins, savedOrder) {
+    var idA = a.getAttribute('data-id'), idB = b.getAttribute('data-id');
+    var pinnedA = pins.indexOf(idA) !== -1, pinnedB = pins.indexOf(idB) !== -1;
+    if (pinnedA !== pinnedB) return pinnedA ? -1 : 1;
+    var rankA = savedOrder.indexOf(idA), rankB = savedOrder.indexOf(idB);
+    if (rankA !== -1 || rankB !== -1) {
+      if (rankA === -1) return 1;
+      if (rankB === -1) return -1;
+      if (rankA !== rankB) return rankA - rankB;
+    }
+    return pinnedA ? pins.indexOf(idA) - pins.indexOf(idB) : 0;
+  }
   function applyPins() {
+    if (cardDrag && cardDrag.moved) return;
+    var orderMap = loadJSON(ORDER_KEY, {});
+    if (!orderMap || typeof orderMap !== 'object') orderMap = {};
+    var pins = getPins();
     ['aiGrid', 'socialGrid', 'videoGrid', 'messagingGrid'].forEach(function (gid) {
       var grid = document.getElementById(gid); if (!grid) return;
       var cards = Array.prototype.slice.call(grid.querySelectorAll('.platform-card'));
+      var savedOrder = Array.isArray(orderMap[gid]) ? orderMap[gid] : [];
       // تحقق أولاً: هل الترتيب الحالي يطابق المطلوب؟ (منع حلقة إعادة الترتيب اللانهائية)
       var sorted = cards.slice().sort(function (a, b) {
-        return pinOrder(a.getAttribute('data-id')) - pinOrder(b.getAttribute('data-id'));
+        return compareCardOrder(a, b, pins, savedOrder);
       });
       var inPlace = sorted.every(function (c, i) { return c === cards[i]; });
       if (inPlace) return;
       cards.sort(function (a, b) {
-        return pinOrder(a.getAttribute('data-id')) - pinOrder(b.getAttribute('data-id'));
+        return compareCardOrder(a, b, pins, savedOrder);
       });
       cards.forEach(function (c) { grid.appendChild(c); });
     });
@@ -3651,6 +3685,114 @@ Check your Browserslist config to be sure that your targets are set up correctly
       var pb = card.querySelector('.pin-btn');
       if (pb) pb.classList.toggle('on', pinned);
     });
+  }
+
+  // ---------- إعادة ترتيب البطاقات بالسحب والإفلات ----------
+  var reorderEnabled = false;
+  var reorderGrids = ['aiGrid', 'socialGrid', 'videoGrid', 'messagingGrid'];
+  function saveVisibleCardOrder(grid) {
+    if (!grid) return;
+    var categories = { aiGrid: 'ai', socialGrid: 'social', videoGrid: 'video', messagingGrid: 'messaging' };
+    var all = basePlatforms().concat(loadJSON(CUSTOM_KEY, []));
+    var ids = all.filter(function (p) { return p && p.category === categories[grid.id]; }).map(function (p) { return String(p.id); });
+    var orders = loadJSON(ORDER_KEY, {});
+    if (!orders || typeof orders !== 'object') orders = {};
+    var full = Array.isArray(orders[grid.id]) ? orders[grid.id].filter(function (id, i, list) {
+      return ids.indexOf(String(id)) !== -1 && list.indexOf(id) === i;
+    }).map(String) : [];
+    ids.forEach(function (id) { if (full.indexOf(id) === -1) full.push(id); });
+    var visibleIds = Array.prototype.map.call(grid.querySelectorAll('.platform-card'), function (card) {
+      return card.getAttribute('data-id');
+    });
+    var visibleSet = {};
+    visibleIds.forEach(function (id) { visibleSet[id] = true; });
+    var slots = [];
+    full.forEach(function (id, index) { if (visibleSet[id]) slots.push(index); });
+    slots.forEach(function (slot, index) { if (visibleIds[index]) full[slot] = visibleIds[index]; });
+    orders[grid.id] = full;
+    saveJSON(ORDER_KEY, orders);
+  }
+  function finishCardDrag() {
+    if (!cardDrag) return;
+    var state = cardDrag;
+    cardDrag = null;
+    state.card.classList.remove('reorder-dragging');
+    if (state.moved) {
+      saveVisibleCardOrder(state.grid);
+      applyPins();
+      showToastSafe('تم حفظ ترتيب البطاقات على هذا الجهاز');
+    }
+  }
+  function setCardReorderEnabled(enabled) {
+    reorderEnabled = !!enabled;
+    if (!reorderEnabled && cardDrag) finishCardDrag();
+  }
+  window.setCardReorderEnabled = setCardReorderEnabled;
+  function setupCardReorder() {
+    reorderGrids.forEach(function (gid) {
+      var grid = document.getElementById(gid); if (!grid || grid.getAttribute('data-reorder-ready')) return;
+      grid.setAttribute('data-reorder-ready', 'true');
+      grid.addEventListener('pointerdown', function (event) {
+        if (!reorderEnabled || (event.button !== undefined && event.button !== 0) || event.isPrimary === false) return;
+        var card = event.target.closest && event.target.closest('.platform-card');
+        if (!card || !grid.contains(card)) return;
+        event.preventDefault();
+        cardDrag = { card: card, grid: grid, x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+      });
+      grid.addEventListener('keydown', function (event) {
+        if (!reorderEnabled) return;
+        var card = event.target.closest && event.target.closest('.platform-card');
+        if (!card) return;
+        var cards = Array.prototype.slice.call(grid.querySelectorAll('.platform-card'));
+        var index = cards.indexOf(card);
+        var rtl = getComputedStyle(grid).direction === 'rtl';
+        var previous = event.key === 'ArrowUp' || (event.key === 'ArrowLeft' && !rtl) || (event.key === 'ArrowRight' && rtl);
+        var next = event.key === 'ArrowDown' || (event.key === 'ArrowRight' && !rtl) || (event.key === 'ArrowLeft' && rtl);
+        if ((!previous && !next) || index < 0) return;
+        event.preventDefault();
+        if (previous && index > 0) grid.insertBefore(card, cards[index - 1]);
+        else if (next && index < cards.length - 1) grid.insertBefore(cards[index + 1], card);
+        saveVisibleCardOrder(grid);
+        applyPins();
+        card.focus();
+        showToastSafe('تم حفظ ترتيب البطاقات على هذا الجهاز');
+      });
+    });
+    if (document.documentElement.getAttribute('data-reorder-events')) return;
+    document.documentElement.setAttribute('data-reorder-events', 'true');
+    document.addEventListener('pointermove', function (event) {
+      if (!cardDrag || event.pointerId !== cardDrag.pointerId) return;
+      if (!cardDrag.moved && Math.hypot(event.clientX - cardDrag.x, event.clientY - cardDrag.y) < 6) return;
+      cardDrag.moved = true;
+      cardDrag.card.classList.add('reorder-dragging');
+      event.preventDefault();
+      var hit = document.elementFromPoint(event.clientX, event.clientY);
+      var target = hit && hit.closest ? hit.closest('.platform-card') : null;
+      if (target && target !== cardDrag.card && target.parentElement === cardDrag.grid) {
+        var rect = target.getBoundingClientRect();
+        var rtl = getComputedStyle(cardDrag.grid).direction === 'rtl';
+        var after = event.clientY > rect.top + rect.height / 2;
+        if (Math.abs(event.clientY - (rect.top + rect.height / 2)) < rect.height * 0.22) {
+          after = rtl ? event.clientX < rect.left + rect.width / 2 : event.clientX > rect.left + rect.width / 2;
+        }
+        cardDrag.grid.insertBefore(cardDrag.card, after ? target.nextSibling : target);
+      } else if (hit && (hit === cardDrag.grid || cardDrag.grid.contains(hit))) {
+        cardDrag.grid.appendChild(cardDrag.card);
+      }
+    }, { passive: false });
+    document.addEventListener('pointerup', function (event) {
+      if (cardDrag && event.pointerId === cardDrag.pointerId) finishCardDrag();
+    }, true);
+    document.addEventListener('pointercancel', function (event) {
+      if (cardDrag && event.pointerId === cardDrag.pointerId) finishCardDrag();
+    }, true);
+    document.addEventListener('click', function (event) {
+      if (!reorderEnabled) return;
+      var card = event.target.closest && event.target.closest('.platform-card');
+      if (!card) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
   }
 
   // ---------- 7) الحسابات المتعددة ----------
@@ -4275,6 +4417,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     try { polishCardActions(); } catch (e) {}
     try { polishCollectionBtns(); } catch (e) {}
     try { applyPins(); } catch (e) {}
+    try { setupCardReorder(); } catch (e) {}
     // إعادة التزيين بعد كل رسم للبطاقات
     var main = document.querySelector('main');
     if (main && window.MutationObserver) {
